@@ -75,6 +75,13 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 return result;
             }
 
+            if (EditorUtility.IsPersistent(targetRoot))
+            {
+                result.Diagnostics.Add(DiagnosticSeverity.Warning, "apply.assetTarget",
+                    "Convert a scene instance. The source asset was left unchanged.");
+                return result;
+            }
+
             Undo.IncrementCurrentGroup();
             Undo.SetCurrentGroupName(undoName);
             int group = Undo.GetCurrentGroup();
@@ -465,11 +472,13 @@ namespace yuna0x0.Basis.Convert.Pipeline
                     continue;
                 }
 
-                if (!TryTranslate(plan, roots, target, entry.Source, entry.Renderer.transform, out Transform node)
-                    || !(node.GetComponent(entry.Renderer.GetType()) is Renderer renderer))
+                if (entry.Renderer == null
+                    || !TryTranslate(plan, roots, target, entry.Source, entry.Renderer.transform, out Transform node)
+                    || !node.TryGetComponent(entry.Renderer.GetType(), out Component component)
+                    || !(component is Renderer renderer) || renderer == null)
                 {
                     result.Diagnostics.Add(DiagnosticSeverity.Dropped, "vrm.firstPerson.unresolved",
-                        $"Renderer '{entry.Renderer.name}' is missing on the target.");
+                        "A first-person renderer is missing on the target.");
                     continue;
                 }
                 resolved.Visibility[renderer] = entry.Only;
@@ -873,6 +882,11 @@ namespace yuna0x0.Basis.Convert.Pipeline
         public static int RemoveReplaceable(
             AvatarConversionPlan plan, GameObject targetRoot, string undoName)
         {
+            if (targetRoot == null || EditorUtility.IsPersistent(targetRoot))
+            {
+                return 0;
+            }
+
             List<Component> replaceable = FindReplaceable(plan, targetRoot);
 
             Undo.IncrementCurrentGroup();
@@ -982,7 +996,8 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 sourceRoot = source.Root.transform;
             }
 
-            if (sourceRoot == targetRoot)
+            // A reference can still point into a prefab asset when converting the scanned instance.
+            if (sourceRoot == targetRoot && sourceTransform.IsChildOf(targetRoot))
             {
                 translated = sourceTransform;
                 return true;

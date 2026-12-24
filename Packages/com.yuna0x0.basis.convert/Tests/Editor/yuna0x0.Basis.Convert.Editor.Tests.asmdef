@@ -7,6 +7,8 @@
         "com.gator-dragon-games.jigglephysics",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
+        "nadena.dev.ndmf",
+        "nadena.dev.modular-avatar.core",
         "HVR.Basis.Comms"
     ],
     "includePlatforms": [
@@ -23,6 +25,21 @@
         "UNITY_INCLUDE_TESTS"
     ],
     "versionDefines": [
+        {
+            "name": "nadena.dev.modular-avatar",
+            "expression": "",
+            "define": "WATARI_TEST_MA"
+        },
+        {
+            "name": "nadena.dev.ndmf",
+            "expression": "",
+            "define": "WATARI_TEST_NDMF"
+        },
+        {
+            "name": "dev.hai-vr.basis.ndmf",
+            "expression": "",
+            "define": "WATARI_TEST_BASIS_HOOK"
+        },
         {
             "name": "dev.hai-vr.basis.comms",
             "expression": "[0.0.1,1.0.0)",

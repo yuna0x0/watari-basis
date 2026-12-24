@@ -1,4 +1,10 @@
-using System.Collections.Generic;
+#if WATARI_TEST_MA && WATARI_TEST_NDMF && WATARI_TEST_BASIS_HOOK
+#define WATARI_TEST_BUILD
+using System.Reflection;
+using Basis.Scripts.BasisSdk;
+using nadena.dev.modular_avatar.core;
+using nadena.dev.ndmf;
+#endif
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -18,7 +24,7 @@ namespace yuna0x0.Basis.Convert.Tests
             "Packages/com.yuna0x0.basis.convert/Tests/Editor/Fixtures/SampleClothing/SampleClothing.prefab";
 
         [Test]
-        public void TheHierarchyComponentsAreLeftToModularAvatar()
+        public void HierarchyConversionReportsTheInstalledBuildSupport()
         {
             AvatarConversionPlan plan = AvatarConversionPlanner.Plan(FixturePath);
 
@@ -28,7 +34,14 @@ namespace yuna0x0.Basis.Convert.Tests
             }
 
             Assert.That(plan.ModularAvatarHierarchyFound, Is.EqualTo(1),
-                "The merged armature rearranges the hierarchy, which Modular Avatar does on Basis.");
+                "The merged armature is a hierarchy operation.");
+#if WATARI_TEST_BUILD
+            Assert.That(plan.AllDiagnostics().HasCode("modularAvatar.hierarchy"), Is.True);
+            Assert.That(plan.AllDiagnostics().HasCode("modularAvatar.buildHookMissing"), Is.False);
+#else
+            Assert.That(plan.AllDiagnostics().HasCode("modularAvatar.hierarchy"), Is.False);
+            Assert.That(plan.AllDiagnostics().HasCode("modularAvatar.buildHookMissing"), Is.True);
+#endif
             Assert.That(plan.Diagnostics.Find(d => d.Code == "source.unknownScript"), Is.Null,
                 "Every Modular Avatar component is named rather than reported as unknown.");
         }
@@ -86,6 +99,46 @@ namespace yuna0x0.Basis.Convert.Tests
             }
         }
 #endif
-    
-}
+
+#if WATARI_TEST_BUILD
+        [Test]
+        public void BasisBuildAttachesAccessoryAndPreservesConvertedVisibility()
+        {
+            const string path =
+                "Packages/com.yuna0x0.basis.convert/Tests/Editor/Fixtures/SampleVrmAvatar/SampleVrm10Avatar.prefab";
+            GameObject root = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(path));
+            try
+            {
+                var conversion = AvatarConverter.Apply(AvatarConversionPlanner.Plan(path), root);
+                Assert.That(conversion.DescriptorWritten, Is.True);
+                Renderer face = root.transform.Find("Face").GetComponent<Renderer>();
+                Transform head = root.GetComponent<Animator>().GetBoneTransform(HumanBodyBones.Head);
+                Assert.That(head, Is.Not.Null);
+                GameObject accessory = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                accessory.transform.SetParent(root.transform, false);
+                var proxy = accessory.AddComponent<ModularAvatarBoneProxy>();
+                proxy.target = head;
+                proxy.attachmentMode = BoneProxyAttachmentMode.AsChildAtRoot;
+
+                // The Basis hook is internal. Limit the build to this copy and keep assets in memory.
+                var hook = System.Type.GetType("HVR.Basis.NDMF.BasisNDMFBuildHook, HVR.Basis.NDMF", true);
+                var build = hook.GetMethod("BasisAvatarPrefabProcessor", BindingFlags.NonPublic | BindingFlags.Static);
+                Assert.That(build, Is.Not.Null);
+                using (new OverrideTemporaryDirectoryScope(null))
+                {
+                    build.Invoke(null, new object[] { root });
+                }
+
+                Assert.That(proxy == null, Is.True);
+                Assert.That(accessory.transform.parent, Is.EqualTo(head));
+                Assert.That(root.GetComponents<BasisAvatar>(), Has.Length.EqualTo(1));
+                Assert.That(root.GetComponent<BasisAvatar>().FirstPersonOnlyRenderers, Is.EqualTo(new[] { face }));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+#endif
+    }
 }

@@ -64,6 +64,14 @@ namespace yuna0x0.Basis.Convert.Tests
             {
                 Assert.That(motion.SwitchedBy, Is.Null);
             }
+
+            _instance = (GameObject)PrefabUtility.InstantiatePrefab(
+                AssetDatabase.LoadAssetAtPath<GameObject>(FixturePath));
+            ConversionResult result = AvatarConverter.Apply(plan, _instance);
+            Assert.That(result.VixxyControlsWritten, Is.Zero);
+            Assert.That(result.AuthoredMotionsWritten, Is.EqualTo(plan.SelectedAuthoredMotionCount));
+            Assert.That(MovementNamed(_instance, "TailIdle"), Is.Not.Null);
+            Assert.That(MovementNamed(_instance, "Tail_Wag"), Is.Null);
         }
 #endif
 

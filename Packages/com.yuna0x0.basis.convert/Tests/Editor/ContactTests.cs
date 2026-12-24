@@ -8,6 +8,7 @@ using yuna0x0.Basis.Convert.Model;
 using yuna0x0.Basis.Convert.Pipeline;
 using yuna0x0.Basis.Convert.Reporting;
 using yuna0x0.Basis.Convert.Sources;
+using yuna0x0.Basis.Convert.Writers;
 
 namespace yuna0x0.Basis.Convert.Tests
 {
@@ -81,6 +82,79 @@ namespace yuna0x0.Basis.Convert.Tests
             Assert.That(plan.AllDiagnostics().HasCode("contact.shape"), Is.True);
             Assert.That(AvatarConverter.FindReplaceable(plan, _instance), Is.Empty);
             Assert.That(ConversionReport.Write(plan), Does.Contain("Left out by choice: contacts"));
+        }
+
+        [Test]
+        public void ReplacementMatchesEachReceiverOnceAndLeavesOtherTagsAndCentres()
+        {
+            var plan = AvatarConversionPlanner.Plan(Path);
+            var receiver = plan.Contacts.Find(c => c.Plan.Receiver);
+            plan.Contacts.Find(c => !c.Plan.Receiver).Include = false;
+            plan.Contacts.Add(new PlannedContact
+            {
+                Source = receiver.Source, SourceHost = receiver.SourceHost, Plan = receiver.Plan,
+            });
+            _instance = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Path));
+            BasisContactReceiver Add(Vector3 centre, params string[] tags)
+            {
+                var component = _instance.AddComponent<BasisContactReceiver>();
+                component.center = centre;
+                component.parameter = receiver.Plan.Parameter;
+                component.tags = tags;
+                return component;
+            }
+
+            var offset = Add(Vector3.right, receiver.Plan.Tags);
+            var differentTags = Add(receiver.Plan.Center, "Other");
+            var first = Add(receiver.Plan.Center, receiver.Plan.Tags);
+            Assert.That(AvatarConverter.FindReplaceable(plan, _instance), Is.EqualTo(new[] { first }));
+            var second = Add(receiver.Plan.Center, receiver.Plan.Tags);
+            Assert.That(AvatarConverter.FindReplaceable(plan, _instance), Is.EquivalentTo(new[] { first, second }));
+            AvatarConverter.RemoveReplaceable(plan, _instance, "Replace");
+            Assert.That(_instance.GetComponents<BasisContactReceiver>(), Is.EquivalentTo(new[] { offset, differentTags }));
+        }
+
+        [TestCase(0, BasisContactReceiverMode.Constant)]
+        [TestCase(1, BasisContactReceiverMode.OnEnter)]
+        [TestCase(2, BasisContactReceiverMode.Proximity)]
+        public void PairedContactsUseTheSameTagsAndTheNamedReceiverMode(int mode, BasisContactReceiverMode expected)
+        {
+            var doc = UnityYamlScanner.Scan(new[]
+            {
+                "--- !u!114 &1", "MonoBehaviour:", $"  receiverType: {mode}", "  contentTypes: 3",
+                "  collisionTags:", "  - HandR", "  - ' '", "  - ' FootR'", "  - Other",
+            })[0];
+            _instance = new GameObject("Pair");
+            var log = new List<ConversionDiagnostic>();
+            var sender = VrcContactMapper.Map(VrcContactReader.Read(doc, false), log);
+            var receiver = VrcContactMapper.Map(VrcContactReader.Read(doc, true), log);
+            Assert.That(log, Is.Empty);
+            Assert.That(receiver.Diagnostics.HasCode("contact.tags"), Is.True);
+            var sent = (BasisContactSender)BasisContactWriter.Write(_instance.transform, sender, "Sender");
+            var received = (BasisContactReceiver)BasisContactWriter.Write(_instance.transform, receiver, "Receiver");
+            Assert.That(sent.tags, Is.EqualTo(new[] { BasisContactTags.HandRight, "Other" }));
+            Assert.That(received.tags, Is.EqualTo(sent.tags));
+            Assert.That(received.mode, Is.EqualTo(expected));
+            Assert.That(received.allowSelf && received.allowOthers && received.allowWorld, Is.True);
+        }
+
+        [Test]
+        public void MissingContactHostIsReportedAndCannotReplaceAnExistingReceiver()
+        {
+            var plan = AvatarConversionPlanner.Plan(Path);
+            var receiver = plan.Contacts.Find(c => c.Plan.Receiver);
+            receiver.SourceHost = null;
+            plan.Contacts.Find(c => !c.Plan.Receiver).Include = false;
+            _instance = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Path));
+            var existing = _instance.AddComponent<BasisContactReceiver>();
+            existing.parameter = receiver.Plan.Parameter;
+            existing.tags = receiver.Plan.Tags;
+            Assert.That(AvatarConverter.FindReplaceable(plan, _instance), Is.Empty);
+            var result = AvatarConverter.Apply(plan, _instance);
+            Assert.That(result.ContactsSkipped, Is.EqualTo(1));
+            Assert.That(result.ContactsWritten, Is.Zero);
+            Assert.That(result.Diagnostics.HasCode("apply.unresolved"), Is.True);
+            Assert.That(_instance.GetComponents<BasisContactReceiver>(), Is.EqualTo(new[] { existing }));
         }
 
         [Test]

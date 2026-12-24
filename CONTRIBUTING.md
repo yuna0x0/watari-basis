@@ -6,9 +6,14 @@ Clone [BasisVR/Basis](https://github.com/BasisVR/Basis) and open its `Basis/` su
 editor listed in `ProjectSettings/ProjectVersion.txt`. Check the [tested revision](docs/docs/versions.md).
 Watari references the Basis SDK and Jiggle Physics.
 
-Run the suite both with and without HVR Basis Comms. The `WATARI_HAS_COMMS` assembly version
-define enables the Vixxy writer and its integration tests. For the full configuration, add
-the [optional packages](docs/docs/installation.md#project-requirements) and both UniVRM formats.
+For the full suite, install the [optional packages](docs/docs/installation.md#project-requirements)
+and both UniVRM formats. The `WATARI_HAS_COMMS` version define enables the Vixxy writer and its
+integration tests.
+
+With Modular Avatar, NDMF and the HVR Basis NDMF Hook installed, the suite builds a converted
+avatar in memory. It checks the accessory's attachment and first-person visibility after the
+build. Run the suite in a second project without those packages or Comms to check that
+standalone motion still works and the report identifies missing build support.
 
 Develop this repository separately and link the package into that project, so the two stay
 independent:

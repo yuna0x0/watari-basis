@@ -21,6 +21,7 @@ Notable changes to this package. The format follows
 
 ### Fixed
 
+- Converting a humanoid without a descriptor now adds the Basis Avatar to the scene instance and leaves the source prefab unchanged.
 - Armature links count toward the selection and respect deselected clothing prefabs.
 - Missing HVR support no longer counts as a manual exclusion in the report.
 

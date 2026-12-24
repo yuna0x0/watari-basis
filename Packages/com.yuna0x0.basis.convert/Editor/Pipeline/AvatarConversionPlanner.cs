@@ -2185,6 +2185,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
             plan.Descriptor = new PlannedAvatarDescriptor
             {
                 Plan = descriptorPlan,
+                Source = plan.Sources[0],
                 SourceRoot = plan.SourceRoot.transform,
             };
         }

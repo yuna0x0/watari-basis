@@ -559,6 +559,104 @@ namespace yuna0x0.Basis.Convert.Tests
             }
         }
 
+        [TestCase(Vrm0Path)]
+        [TestCase(Vrm10Path)]
+        public void ScanningTheInstanceWritesOnlyToThatInstance(string path)
+        {
+            GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(asset);
+            try
+            {
+                var face = instance.transform.Find("Face").GetComponent<Renderer>();
+                var plan = AvatarConversionPlanner.Plan(instance);
+                Assert.That(AvatarConverter.Apply(plan, instance).DescriptorWritten, Is.True);
+                Assert.That(asset.GetComponent<BasisAvatar>(), Is.Null);
+                var avatar = instance.GetComponent<BasisAvatar>();
+                Assert.That(avatar, Is.Not.Null);
+                Assert.That(avatar.FaceVisemeMesh, Is.EqualTo(face));
+                Assert.That(avatar.FaceBlinkMesh, Is.EqualTo(face));
+                Assert.That(path == Vrm10Path ? avatar.FirstPersonOnlyRenderers : avatar.FirstPersonHiddenRenderers,
+                    Is.EqualTo(new[] { face }));
+            }
+            finally
+            {
+                Object.DestroyImmediate(instance);
+            }
+        }
+
+        [Test]
+        public void AProjectAssetCannotBeTheWriteTarget()
+        {
+            var plan = Plan(Vrm10Path);
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(Vrm10Path);
+            var result = AvatarConverter.Apply(plan, asset);
+            Assert.That(result.TotalWritten, Is.Zero);
+            Assert.That(result.Diagnostics.HasCode("apply.assetTarget"), Is.True);
+            Assert.That(AvatarConverter.RemoveReplaceable(plan, asset, "Replace"), Is.Zero);
+            Assert.That(asset.GetComponent<BasisAvatar>(), Is.Null);
+        }
+
+        [TestCase(Vrm0Path, false)]
+        [TestCase(Vrm10Path, true)]
+        public void UndoRestoresThePreviousVisibilityAssignment(string path, bool only)
+        {
+            AvatarConversionPlan plan = Plan(path);
+            plan.Options.Physics = plan.Options.Toggles = plan.Options.Constraints = false;
+            var instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(path));
+            try
+            {
+                var face = instance.transform.Find("Face").GetComponent<Renderer>();
+                var avatar = instance.AddComponent<BasisAvatar>();
+                avatar.FirstPersonHiddenRenderers = only ? new[] { face } : new Renderer[0];
+                avatar.FirstPersonOnlyRenderers = only ? new Renderer[0] : new[] { face };
+
+                Assert.That(AvatarConverter.Apply(plan, instance).DescriptorWritten, Is.True);
+                Assert.That(only ? avatar.FirstPersonOnlyRenderers : avatar.FirstPersonHiddenRenderers,
+                    Is.EqualTo(new[] { face }));
+                Assert.That(only ? avatar.FirstPersonHiddenRenderers : avatar.FirstPersonOnlyRenderers, Is.Empty);
+
+                Undo.FlushUndoRecordObjects();
+                Undo.PerformUndo();
+                Assert.That(only ? avatar.FirstPersonHiddenRenderers : avatar.FirstPersonOnlyRenderers,
+                    Is.EqualTo(new[] { face }));
+                Assert.That(only ? avatar.FirstPersonOnlyRenderers : avatar.FirstPersonHiddenRenderers, Is.Empty);
+            }
+            finally
+            {
+                Object.DestroyImmediate(instance);
+            }
+        }
+
+        [TestCase(Vrm0Path)]
+        [TestCase(Vrm10Path)]
+        public void VisibilityCannotBeAssignedToAnUnrelatedRendererWhenTheFaceIsMissing(string path)
+        {
+            AvatarConversionPlan plan = Plan(path);
+            plan.Options.Physics = plan.Options.Toggles = plan.Options.Constraints = false;
+            var instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(path));
+            try
+            {
+                var node = instance.transform.Find("Face");
+                Object.DestroyImmediate(node.GetComponent<Renderer>());
+                Assert.That(node.GetComponent<Renderer>() == null, Is.True);
+                var other = new GameObject("Other").AddComponent<MeshRenderer>();
+                other.transform.SetParent(instance.transform);
+                var avatar = instance.AddComponent<BasisAvatar>();
+                avatar.FirstPersonHiddenRenderers = new[] { other };
+                avatar.FirstPersonOnlyRenderers = new Renderer[0];
+
+                var result = AvatarConverter.Apply(plan, instance);
+                Assert.That(result.Diagnostics.HasCode("vrm.firstPerson.unresolved"), Is.True,
+                    string.Join("\n", result.Diagnostics));
+                Assert.That(avatar.FirstPersonHiddenRenderers, Is.EqualTo(new[] { other }));
+                Assert.That(avatar.FirstPersonOnlyRenderers, Is.Empty);
+            }
+            finally
+            {
+                Object.DestroyImmediate(instance);
+            }
+        }
+
         [Test]
         public void TheAvatarsLicenceIsReadAndReported()
         {
