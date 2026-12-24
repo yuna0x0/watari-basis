@@ -4,9 +4,9 @@ sidebar_position: 5
 
 # Menu toggles
 
-Watari traces a menu parameter through its animator layer and builds an
-[HVR Vixxy](https://docs.hai-vr.dev/docs/basis/avatar-customization/vixxy) control with a menu
-item. Each choice stores the values to set on the avatar.
+Watari builds an [HVR Vixxy](https://docs.hai-vr.dev/docs/basis/avatar-customization/vixxy)
+control and menu item for each supported toggle. Each choice stores the values to set on the
+avatar.
 
 Install [HVR Basis Comms](../installation.md) before converting controls. Add `HVR.Networking`
 to the avatar for control initialization. If the package is absent, the scan still lists the
@@ -17,19 +17,19 @@ opacity, component conditions and mesh region switches are outside this conversi
 
 ## How a toggle is found
 
-The expression menu names a parameter. The FX controller has a layer steered by that parameter,
-with a clip on each side. Both are read, and the two clips are reduced to what they actually do.
+Watari reads actions directly from [VRCFury toggles](vrcfury.md#toggle) and
+[Modular Avatar reactive components](modular-avatar.md#rebuilt).
 
-A layer counts only when a single parameter of the avatar's own steers it, which keeps gesture
-layers that mention a toggle as a secondary condition from being read as that toggle's own.
+For a VRChat expression menu, Watari follows the parameter to its FX layer and reads the
+values set by each state's clip.
 
-VRChat's own parameters, `IsLocal`, `InStation` and the rest, are not driven by Basis. A layer
-guarded by one is still rebuilt, and the guard it no longer waits for is reported:
-`vixxy.builtinGuard`. A layer with a state per gesture belongs to the gesture, not to the menu.
+A layer must have one controlling user parameter. A gesture layer that checks a toggle as a
+secondary condition is skipped.
 
-A layer where one value of the parameter leads to two different states is left alone as well.
-Something other than the parameter is choosing between them, and reading it would keep whichever
-transition happened to come first.
+Basis does not drive VRChat parameters such as `IsLocal` and `InStation`. Watari rebuilds
+the toggle without the guard and reports `vixxy.builtinGuard`.
+
+Watari skips a layer if one parameter value can select two different states.
 
 ## What can be rebuilt
 

@@ -44,8 +44,9 @@ sidebar_position: 7
 - **Global PhysBone colliders stay local.** Basis makes hands, arms and feet global on its own.
 - **Material properties are applied through a property block**, which covers every material on a
   renderer. A renderer with more than one material is reported.
-- **Modular Avatar toggles** are rebuilt only when a single parameter of the avatar's own steers
-  their layer.
+- **Modular Avatar merged animators** require one user parameter per toggle layer.
+  [Object Toggle and Shape Changer Set](what-converts/modular-avatar.md#rebuilt) can use a
+  Menu Item directly.
 - **A toggle that waited on a VRChat parameter no longer waits.** `IsLocal`, `InStation`,
   `Seated` and the rest have no Basis equivalent, so a control guarded by one switches whenever
   it is used. The report names the guard that was dropped.
