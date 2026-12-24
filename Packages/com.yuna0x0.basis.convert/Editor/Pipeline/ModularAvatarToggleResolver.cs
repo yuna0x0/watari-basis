@@ -17,18 +17,8 @@ namespace yuna0x0.Basis.Convert.Pipeline
     }
 
     /// <summary>
-    /// <summary>
-    /// Finds the toggles a piece of clothing installs through Modular Avatar.
-    /// <para>
-    /// Modular Avatar's hierarchy components work on Basis, but these two do not: a menu item
-    /// targets VRChat's expression menu and a merged animator targets its animator layer slots,
-    /// neither of which Basis has. Read together they describe a toggle completely, which is all
-    /// a Vixxy control needs.
-    /// </para>
-    /// <para>
-    /// A merged animator addresses objects relative to the object holding it, so its clip paths
-    /// are rebased onto that object before anything is resolved.
-    /// </para>
+    /// Resolves Modular Avatar menu items from reactive components and merged animators.
+    /// Reactive paths start at the avatar root. Relative clips use the merge target.
     /// </summary>
     public static class ModularAvatarToggleResolver
     {
@@ -147,7 +137,6 @@ namespace yuna0x0.Basis.Convert.Pipeline
         /// <summary>Modular Avatar's prefix for parameters it assigns at build time.</summary>
         public const string AutomaticParameterPrefix = "__MA/AutoParam/";
 
-        /// <summary>
         private static Transform FindFrom(Transform root, string path)
         {
             if (root == null)
@@ -164,6 +153,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
             string prefix = root.name + "/";
             return path.StartsWith(prefix) ? root.Find(path.Substring(prefix.Length)) : null;
         }
+
         private static bool Already(List<ModularAvatarToggle> resolved, string parameter)
         {
             foreach (ModularAvatarToggle toggle in resolved)

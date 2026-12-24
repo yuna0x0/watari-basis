@@ -112,13 +112,8 @@ namespace yuna0x0.Basis.Convert.Sources
     }
 
     /// <summary>
-    /// Reduces an AnimationClip to the handful of things a Vixxy control can express: which
-    /// objects are on, which are off, and what blendshapes are set to.
-    /// <para>
-    /// Vixxy holds a value per choice rather than a curve, so only clips that hold a constant
-    /// carry across. A clip whose value moves over time is counted separately: that is animation,
-    /// and it belongs in Authored Motion if anywhere.
-    /// </para>
+    /// Reads constant switches, transforms, blendshapes and material properties for Vixxy.
+    /// Tracks animated rotations separately for authored motion.
     /// </summary>
     public static class AnimationClipReader
     {

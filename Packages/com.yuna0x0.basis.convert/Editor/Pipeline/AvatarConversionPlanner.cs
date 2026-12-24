@@ -2485,13 +2485,8 @@ namespace yuna0x0.Basis.Convert.Pipeline
         }
 
         /// <summary>
-        /// Turns the toggles Modular Avatar would install into Vixxy controls. Each belongs to
-        /// the prefab it came from, and its paths are resolved inside that prefab.
-        /// </summary>
-        /// <summary>
-        /// <summary>
-        /// Two controls touching the same object, shape or property fight: in VRChat the later
-        /// FX layer wins every frame, on Basis the control used last wins.
+        /// Report properties written by more than one control. VRChat uses FX layer order.
+        /// On Basis the last control used takes precedence.
         /// </summary>
         private static void ReportOverlaps(AvatarConversionPlan plan)
         {
