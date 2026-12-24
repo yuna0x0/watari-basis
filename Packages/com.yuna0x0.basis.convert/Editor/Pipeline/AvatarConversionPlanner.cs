@@ -534,7 +534,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 VrmComponentReader.ReadExpressions10(read.Instance), plan, source);
 
             plan.VrmMeta ??= VrmComponentReader.ReadMeta10(read.Instance);
-            ApplyVrmSettings(VrmComponentReader.ReadSettings10(read.Instance), resolver, plan);
+            ApplyVrmSettings(VrmComponentReader.ReadSettings10(read.Instance), resolver, plan, source);
         }
 
         /// <summary>One file's worth of documents, resolved against the objects they belong to.</summary>
@@ -568,7 +568,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
             // sit anywhere in the file, so they cannot be resolved as the documents go past.
             PlanVrmChains(documents, resolver, plan, source);
             PlanVrmExpressions(documents, resolver, plan, source);
-            ReadVrmAvatarSettings(documents, resolver, plan);
+            ReadVrmAvatarSettings(documents, resolver, plan, source);
 
             foreach (UnityYamlDocument document in documents)
             {
@@ -615,6 +615,31 @@ namespace yuna0x0.Basis.Convert.Pipeline
                     || kind == SourceComponentKind.VrcContactSender)
                 {
                     plan.ContactsFound++;
+                    VrcContactData data = VrcContactReader.Read(document,
+                        kind == SourceComponentKind.VrcContactReceiver);
+                    ContactPlan contact = VrcContactMapper.Map(data, plan.ContactDiagnostics);
+                    if (contact == null)
+                    {
+                        continue;
+                    }
+                    if (!resolver.TryResolveTransform(contact.Host, out Transform contactHost))
+                    {
+                        plan.Unresolved++;
+                        plan.ContactDiagnostics.Add(DiagnosticSeverity.Warning, "contact.unresolved",
+                            $"Contact &{document.FileId} has no resolvable root and was skipped.");
+                        continue;
+                    }
+
+                    if (data.Root != 0 && resolver.TryResolveTransform(data.Owner, out Transform owner)
+                        && owner != contactHost)
+                    {
+                        contact.Diagnostics.Add(DiagnosticSeverity.Approximated, "contact.root",
+                            "The contact follows its root's active state instead of its original object's.");
+                    }
+                    plan.Contacts.Add(new PlannedContact
+                    {
+                        Plan = contact, Source = source, SourceHost = contactHost,
+                    });
                     continue;
                 }
 
@@ -643,6 +668,16 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 if (KnownScriptIdentities.IsHandledByModularAvatar(kind))
                 {
                     plan.ModularAvatarHierarchyFound++;
+                    continue;
+                }
+
+                if (kind == SourceComponentKind.MaNativeFT || kind == SourceComponentKind.MaReactiveMove)
+                {
+                    bool move = kind == SourceComponentKind.MaReactiveMove;
+                    plan.Diagnostics.Add(DiagnosticSeverity.Dropped,
+                        move ? "modularAvatar.reactiveMove" : "modularAvatar.nativeFT",
+                        move ? "MA Reactive Move requires animator-driven constraints."
+                            : "MA Native Facial Tracking targets the VRChat avatar descriptor.");
                     continue;
                 }
 
@@ -848,14 +883,25 @@ namespace yuna0x0.Basis.Convert.Pipeline
 
             if (plan.ModularAvatarHierarchyFound > 0)
             {
-                plan.Diagnostics.Add(DiagnosticSeverity.Mapped, "modularAvatar.hierarchy",
-                    $"{plan.ModularAvatarHierarchyFound} Modular Avatar components rearrange the hierarchy or meshes. Modular Avatar applies them on the Basis build; Blendshape Sync and Parameters are VRChat-only and do nothing.");
+                bool buildHook = System.Type.GetType("HVR.Basis.NDMF.BasisNDMFBuildHook, HVR.Basis.NDMF") != null
+                    && System.Type.GetType("nadena.dev.modular_avatar.core.ModularAvatarMergeArmature, nadena.dev.modular-avatar.core") != null;
+                if (buildHook)
+                {
+                    plan.Diagnostics.Add(DiagnosticSeverity.Mapped, "modularAvatar.hierarchy",
+                        "Modular Avatar handles hierarchy and mesh changes through HVR Basis NDMF Hook.");
+                }
+                else
+                {
+                    plan.Diagnostics.Add(DiagnosticSeverity.Warning, "modularAvatar.buildHookMissing",
+                        "Modular Avatar hierarchy and mesh changes require Modular Avatar, NDMF and HVR Basis NDMF Hook.");
+                }
             }
 
             if (plan.ModularAvatarMenuFound > 0)
             {
                 plan.Diagnostics.Add(DiagnosticSeverity.Dropped, "modularAvatar.menus",
-                    $"{plan.ModularAvatarMenuFound} Modular Avatar components build menus or merge animators, which Basis lacks. A menu item with a merged animator or object toggle becomes a Vixxy control; the rest are left.");
+                    $"Modular Avatar menu and reactive components: {plan.ModularAvatarMenuFound}. "
+                    + "See the control list for supported actions.");
             }
 
             if (plan.ModularAvatarVrchatOnlyFound > 0)
@@ -892,11 +938,19 @@ namespace yuna0x0.Basis.Convert.Pipeline
                     + "converted. Where the eyes sit does carry across.");
             }
 
-            if (plan.ContactsFound > 0)
+            if (plan.Contacts.Count > 0)
             {
-                plan.Diagnostics.Add(DiagnosticSeverity.Dropped, "contacts.dropped",
-                    $"{plan.ContactsFound} VRChat contact senders and receivers were found. Basis "
-                    + "has no contact system, so anything driven by touch does not come across.");
+                plan.ContactDiagnostics.Add(DiagnosticSeverity.Mapped, "contact.mapped",
+                    $"{plan.Contacts.Count} contact senders and receivers planned.");
+                foreach (PlannedContact contact in plan.Contacts)
+                {
+                    if (contact.Plan.Receiver && !string.IsNullOrEmpty(contact.Plan.Parameter)
+                        && contact.Plan.Parameter.Length <= 128)
+                    {
+                        contact.Plan.Diagnostics.Add(DiagnosticSeverity.Approximated, "contact.parameter",
+                            "Local receiver values require HVR Basis Comms for forwarding. Animator logic is not converted.");
+                    }
+                }
             }
 
             if (plan.RaycastsFound > 0)
@@ -925,6 +979,19 @@ namespace yuna0x0.Basis.Convert.Pipeline
 
             BuildProfile(plan);
             EnsureAvatarComponent(plan);
+            if (plan.Visibility.Count > 0)
+            {
+                if (plan.Descriptor == null)
+                {
+                    plan.Diagnostics.Add(DiagnosticSeverity.Dropped, "vrm.firstPerson.noAvatar",
+                        "First-person renderer settings require a Basis Avatar.");
+                }
+                else
+                {
+                    plan.Descriptor.Plan.Diagnostics.Add(DiagnosticSeverity.Mapped, "vrm.firstPerson",
+                        $"Renderers with first-person visibility settings: {plan.Visibility.Count}.");
+                }
+            }
             ApplyVrmEyePosition(plan);
             ApplyVrmEyeRange(plan);
             ApplyVrmVisemes(plan);
@@ -1203,7 +1270,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
         /// </summary>
         private static void ReadVrmAvatarSettings(
             List<UnityYamlDocument> documents, PrefabObjectResolver resolver,
-            AvatarConversionPlan plan)
+            AvatarConversionPlan plan, ConversionSource source)
         {
             VrmAvatarSettingsData settings = null;
 
@@ -1239,13 +1306,13 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 }
             }
 
-            ApplyVrmSettings(settings, resolver, plan);
+            ApplyVrmSettings(settings, resolver, plan, source);
         }
 
         /// <summary>What a VRM avatar's own settings mean for the conversion, from either reader.</summary>
         private static void ApplyVrmSettings(
             VrmAvatarSettingsData settings, PrefabObjectResolver resolver,
-            AvatarConversionPlan plan)
+            AvatarConversionPlan plan, ConversionSource source)
         {
             ReportVrmLicence(plan);
 
@@ -1270,10 +1337,27 @@ namespace yuna0x0.Basis.Convert.Pipeline
                     + "move these eyes.");
             }
 
-            if (settings.ThirdPersonOnlyRenderers > 0 || settings.FirstPersonOnlyRenderers > 0)
+            foreach (var entry in settings.Visibility)
             {
-                plan.Diagnostics.Add(DiagnosticSeverity.Dropped, "vrm.firstPerson",
-                    $"{settings.ThirdPersonOnlyRenderers} renderers hide from the wearer and {settings.FirstPersonOnlyRenderers} show only to them. Basis hides the head bone and its children in first person instead. Add a Basis Head Chop for anything else.");
+                Renderer renderer = null;
+                if (entry.Path != null)
+                {
+                    Transform root = resolver.Root.transform;
+                    Transform node = entry.Path.Length == 0 ? root : root.Find(entry.Path);
+                    renderer = node != null ? node.GetComponent<Renderer>() : null;
+                }
+                else if (resolver.TryResolve(entry.FileId, out Object resolved))
+                {
+                    renderer = resolved as Renderer;
+                }
+
+                if (renderer == null)
+                {
+                    plan.Diagnostics.Add(DiagnosticSeverity.Dropped, "vrm.firstPerson.unresolved",
+                        "A first-person renderer could not be located.");
+                    continue;
+                }
+                plan.Visibility.Add((source, renderer, entry.Only));
             }
         }
 
@@ -2581,7 +2665,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
             {
                 plan.ToggleDiagnostics.Add(DiagnosticSeverity.Mapped, "vrcfury.togglesRebuilt",
                     $"{plan.VixxyControls.Count - before} of {plan.VrcFuryToggles.Count} VRCFury "
-                    + "toggles were rebuilt as Vixxy controls. VRCFury does not run on a Basis "
+                    + "toggles were planned as Vixxy controls. VRCFury does not run on a Basis "
                     + "build, so they would otherwise not exist.");
             }
         }
@@ -2616,7 +2700,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
             {
                 plan.ToggleDiagnostics.Add(DiagnosticSeverity.Mapped, "modularAvatar.togglesRebuilt",
                     $"{rebuilt} of {plan.ModularAvatarToggles.Count} Modular Avatar menu toggles "
-                    + "were rebuilt as Vixxy controls. They would otherwise do nothing on Basis, "
+                    + "were planned as Vixxy controls. They would otherwise do nothing on Basis, "
                     + "which has no expression menu for Modular Avatar to install them into.");
             }
         }
@@ -2789,8 +2873,20 @@ namespace yuna0x0.Basis.Convert.Pipeline
         {
             if (plan.VixxyControls.Count > 0)
             {
+                if (!plan.CanWriteVixxy)
+                {
+#if WATARI_LAYERED_COMMS
+                    plan.ToggleDiagnostics.Add(DiagnosticSeverity.Warning, "vixxy.unsupportedVersion",
+                        "This Comms version uses a different control format. Vixxy controls and switched motions were skipped.");
+#else
+                    plan.ToggleDiagnostics.Add(DiagnosticSeverity.Dropped, "vixxy.packageMissing",
+                        $"Install HVR Basis Comms to write {plan.VixxyControls.Count} controls and their switched motions.");
+#endif
+                    return;
+                }
+
                 plan.ToggleDiagnostics.Add(DiagnosticSeverity.Mapped, "vixxy.rebuilt",
-                    $"{plan.VixxyControls.Count} menu toggles were rebuilt as Vixxy controls, "
+                    $"{plan.VixxyControls.Count} menu toggles were planned as Vixxy controls, "
                     + "each with a menu item. The rest are listed above with why they were not.");
 
                 int addressed = 0;

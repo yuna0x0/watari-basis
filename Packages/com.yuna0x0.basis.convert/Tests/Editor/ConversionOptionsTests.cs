@@ -67,9 +67,7 @@ namespace yuna0x0.Basis.Convert.Tests
             AvatarConversionPlan plan = PlanWithOneOfEach();
 
             Assert.That(plan.Options.IsEverything, Is.True);
-            Assert.That(plan.TotalSelected, Is.EqualTo(plan.TotalPlanned));
-            Assert.That(plan.TotalSelected, Is.EqualTo(7),
-                "Two rigs, two constraints, two controls and the descriptor.");
+            Assert.That(plan.TotalSelected, Is.EqualTo(plan.CanWriteVixxy ? 7 : 5));
         }
 
         [Test]
@@ -80,7 +78,7 @@ namespace yuna0x0.Basis.Convert.Tests
 
             Assert.That(plan.SelectedRigCount, Is.Zero);
             Assert.That(plan.SelectedConstraintCount, Is.EqualTo(2));
-            Assert.That(plan.SelectedVixxyControlCount, Is.EqualTo(2));
+            Assert.That(plan.SelectedVixxyControlCount, Is.EqualTo(plan.CanWriteVixxy ? 2 : 0));
             Assert.That(plan.DescriptorSelected, Is.True);
             Assert.That(plan.TotalPlanned, Is.EqualTo(7),
                 "What was found does not change with what will be written.");
@@ -97,7 +95,7 @@ namespace yuna0x0.Basis.Convert.Tests
             Assert.That(plan.SelectedRigCount, Is.EqualTo(1));
             Assert.That(plan.SelectedConstraintCount, Is.EqualTo(1));
             Assert.That(plan.DescriptorSelected, Is.False);
-            Assert.That(plan.TotalSelected, Is.EqualTo(4));
+            Assert.That(plan.TotalSelected, Is.EqualTo(plan.CanWriteVixxy ? 4 : 2));
         }
 
         [Test]

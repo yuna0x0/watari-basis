@@ -379,7 +379,7 @@ namespace yuna0x0.Basis.Convert.Sources
                 settings.HasEyeOffset = offset != Vector3.zero;
             }
 
-            CountFirstPersonFlags(firstPerson, "Renderers", "FirstPersonFlag", settings);
+            ReadVisibility(firstPerson, false, settings);
             return settings;
         }
 
@@ -438,43 +438,26 @@ namespace yuna0x0.Basis.Convert.Sources
                 }
             }
 
-            CountFirstPersonFlags(vrm, "FirstPerson", "FirstPersonFlag", settings);
+            ReadVisibility(vrm, true, settings);
             return settings;
         }
 
-        /// <summary>
-        /// Counts the renderers hidden from one view or the other. Both formats write the same
-        /// four values in the same order: auto, both, third person only, first person only.
-        /// </summary>
-        private static void CountFirstPersonFlags(
-            UnityYamlDocument document, string key, string flagKey, VrmAvatarSettingsData settings)
+        private static void ReadVisibility(
+            UnityYamlDocument document, bool vrm10, VrmAvatarSettingsData settings)
         {
-            if (!document.TryGetTopLevelBlock(key, out List<string> block))
+            if (!document.TryGetTopLevelBlock(vrm10 ? "FirstPerson" : "Renderers", out var lines))
             {
                 return;
             }
 
-            foreach (string line in block)
+            UnityYamlBlock block = UnityYamlBlock.Of(lines);
+            foreach (UnityYamlBlock entry in (vrm10 ? block.Child("Renderers") : block).Entries())
             {
-                string trimmed = line.TrimStart().TrimStart('-').TrimStart();
-                if (!trimmed.StartsWith(flagKey + ":"))
+                int flag = entry.Int("FirstPersonFlag");
+                if (flag == 2 || flag == 3)
                 {
-                    continue;
-                }
-
-                if (!UnityYamlValues.TryParseInt(
-                        trimmed.Substring(flagKey.Length + 1).Trim(), out int flag))
-                {
-                    continue;
-                }
-
-                if (flag == 2)
-                {
-                    settings.ThirdPersonOnlyRenderers++;
-                }
-                else if (flag == 3)
-                {
-                    settings.FirstPersonOnlyRenderers++;
+                    settings.Visibility.Add((vrm10 ? 0L : entry.FileId("Renderer"),
+                        vrm10 ? UnityYamlValues.DecodeString(entry.Text("Renderer")) : null, flag == 3));
                 }
             }
         }

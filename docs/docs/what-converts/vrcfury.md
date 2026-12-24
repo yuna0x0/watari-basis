@@ -22,7 +22,8 @@ which the export leaves out. The report names such a copy as `source.builtCopy`.
 ## Toggle
 
 A [Toggle](https://vrcfury.com/components/toggle/) has a menu item, a parameter and a list of
-actions. Rebuilt as a Vixxy control.
+actions. With HVR Basis Comms, supported actions become a Vixxy control. A slider's network
+bit width override is dropped (`vrcfury.slider.bitWidth`).
 
 | Action | On Basis |
 |---|---|
@@ -51,7 +52,8 @@ and parameters from assets. Read like the avatar's own menu and FX controller; s
 ## Armature Link
 
 [Armature Link](https://vrcfury.com/components/armature-link/) parents clothing bones under the
-avatar's bones. The target is **Armature links** in the window.
+avatar's bones. Select **Armature links** to apply this change on its own.
+Leaving out the clothing prefab also excludes its links.
 
 - Bones are matched by name from the link's target down, as VRCFury matches them.
 - A matched bone is aligned to its avatar bone as the link asks and renamed

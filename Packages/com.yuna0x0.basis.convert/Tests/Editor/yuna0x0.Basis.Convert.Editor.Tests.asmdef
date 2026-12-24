@@ -22,6 +22,17 @@
     "defineConstraints": [
         "UNITY_INCLUDE_TESTS"
     ],
-    "versionDefines": [],
+    "versionDefines": [
+        {
+            "name": "dev.hai-vr.basis.comms",
+            "expression": "[0.0.1,1.0.0)",
+            "define": "WATARI_HAS_COMMS"
+        },
+        {
+            "name": "dev.hai-vr.basis.comms",
+            "expression": "1.0.0",
+            "define": "WATARI_LAYERED_COMMS"
+        }
+    ],
     "noEngineReferences": false
 }

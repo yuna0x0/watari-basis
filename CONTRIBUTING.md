@@ -2,12 +2,13 @@
 
 ## Setting up
 
-You need a Basis project to build against: the package references the Basis SDK, Jiggle Physics
-and HVR Basis Comms, all of which ship inside the Basis repository. Clone
-[BasisVR/Basis](https://github.com/BasisVR/Basis) and open the `Basis/` subfolder as the Unity
-project, not the repository root. Use the editor version in that
-project's `ProjectSettings/ProjectVersion.txt`; Basis moves between editor versions and the
-package follows it rather than pinning one.
+Clone [BasisVR/Basis](https://github.com/BasisVR/Basis) and open its `Basis/` subfolder in the
+editor listed in `ProjectSettings/ProjectVersion.txt`. Check the [tested revision](docs/docs/versions.md).
+Watari references the Basis SDK and Jiggle Physics.
+
+Run the suite both with and without HVR Basis Comms. The `WATARI_HAS_COMMS` assembly version
+define enables the Vixxy writer and its integration tests. For the full configuration, add
+the [optional packages](docs/docs/installation.md#project-requirements) and both UniVRM formats.
 
 Develop this repository separately and link the package into that project, so the two stay
 independent:
@@ -48,6 +49,7 @@ Fixtures live in `Tests/Editor/Fixtures`:
   per-platform override as missing scripts, plus a menu, parameters, an animator and clips. The
   menu and animator cover a plain toggle, a shared-parameter selector, a radial puppet, a toggle
   guarded by a VRChat parameter, a toggle whose clip animates over time, and an unsteered layer.
+- `SampleContacts`: contact filters, a rotated capsule, a proximity receiver and a box.
 - `SampleClothing`: the Modular Avatar half.
 - `SampleVrmAvatar`: one avatar per VRM format, each with a humanoid rig, a face with the
   blendshapes its expressions bind to, expressions, licence, eye offset and spring bones. The
@@ -116,6 +118,6 @@ pnpm install
 pnpm start
 ```
 
-Pages carry `IMAGE PLACEHOLDER` comments where a screenshot belongs, and
-`docs/static/img/PLACEHOLDERS.md` lists what each one should show. Only English is written today;
-`docs/README.md` covers adding a language.
+Run `pnpm build` to check links and generate the production site. The
+[screenshot list](docs/static/img/PLACEHOLDERS.md) covers missing images and
+[the site guide](docs/README.md) covers adding a language.

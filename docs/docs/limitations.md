@@ -4,15 +4,16 @@ sidebar_position: 7
 
 # Limitations
 
-Everything here is also reported by the tool. This is the same information in one place.
+## Features that need manual work
 
-## Not converted at all
+- **Contacts.** Boxes, local-only contacts and unrepresentable filters are skipped. Receiver
+  values do not reproduce animator logic. See [Contacts](what-converts/contacts.md).
+- **Menu controls.** Vixxy output requires compatible HVR Basis Comms. See
+  [Menu toggles](what-converts/menu-toggles.md).
+- **VRChat raycasts.** Watari does not recreate hit-driven animator parameters.
+- **VRM gaze.** Eye position, range and explicit renderer visibility carry over. Basis drives
+  the eye bones. See [VRM](what-converts/vrm.md).
 
-- **VRChat contacts.** Basis has no contact system, so anything driven by touch is dropped.
-- **VRChat raycasts.** Nothing in Basis fires a ray into animator parameters.
-- **Where a VRM looks.** Its eye offset carries across as the Basis eye position, but the
-  aiming does not: Basis drives gaze itself. The renderers a VRM hides from its wearer are
-  reported rather than converted. See [VRM](what-converts/vrm.md).
 - **A VRM's metadata.** Its title, author and permissions are shown before you convert, and
   Basis has nowhere to keep them.
 - **Two-axis and four-axis puppets.**

@@ -65,7 +65,8 @@ MonoBehaviour:
           - rid: 1002
           - rid: 1003
         saved: 1
-        slider: 0
+        slider: 1
+        sliderBitWidthOverride: 6
         sliderInactiveAtZero: 1
         securityEnabled: 0
         defaultOn: 0

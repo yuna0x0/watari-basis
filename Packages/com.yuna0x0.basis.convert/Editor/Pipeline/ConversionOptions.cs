@@ -23,6 +23,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
         public bool Colliders = true;
 
         public bool Constraints = true;
+        public bool Contacts = true;
 
         /// <summary>The Basis Avatar component: view position, visemes and blink.</summary>
         public bool Descriptor = true;
@@ -40,7 +41,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
         public bool ArmatureLinks = true;
 
         public bool IsEverything =>
-            Physics && Colliders && Constraints && Descriptor && Toggles && Motion && ArmatureLinks;
+            Physics && Colliders && Constraints && Contacts && Descriptor && Toggles && Motion && ArmatureLinks;
 
         /// <summary>Names of the categories switched off, for the report to state plainly.</summary>
         public IEnumerable<string> Excluded()
@@ -57,6 +58,11 @@ namespace yuna0x0.Basis.Convert.Pipeline
             if (!Constraints)
             {
                 yield return "constraints";
+            }
+
+            if (!Contacts)
+            {
+                yield return "contacts";
             }
 
             if (!ArmatureLinks)

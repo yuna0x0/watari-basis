@@ -2,7 +2,9 @@ using System.Collections.Generic;
 using System.Linq;
 using Basis.Scripts.BasisSdk.Constraints;
 using GatorDragonGames.JigglePhysics;
+#if WATARI_HAS_COMMS
 using HVR.Vixxy;
+#endif
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -15,6 +17,8 @@ namespace yuna0x0.Basis.Convert.Pipeline
     {
         public int RigsWritten;
         public int RigsSkipped;
+        public int ContactsWritten;
+        public int ContactsSkipped;
         public int ConstraintsWritten;
         public int ConstraintsSkipped;
         public int ArmatureLinksApplied;
@@ -40,10 +44,10 @@ namespace yuna0x0.Basis.Convert.Pipeline
         public List<ConversionDiagnostic> Diagnostics = new List<ConversionDiagnostic>();
 
         public int TotalWritten =>
-            RigsWritten + ConstraintsWritten + VixxyControlsWritten + AuthoredMotionsWritten
-            + HeadChopsWritten + (DescriptorWritten ? 1 : 0);
+            RigsWritten + ContactsWritten + ConstraintsWritten + VixxyControlsWritten + AuthoredMotionsWritten
+            + ArmatureLinksApplied + HeadChopsWritten + (DescriptorWritten ? 1 : 0);
         public int TotalSkipped =>
-            RigsSkipped + ConstraintsSkipped + VixxyControlsSkipped + HeadChopsSkipped
+            RigsSkipped + ContactsSkipped + ConstraintsSkipped + VixxyControlsSkipped + HeadChopsSkipped
             + ArmatureLinksSkipped + DescriptorSkipped;
     }
 
@@ -85,6 +89,22 @@ namespace yuna0x0.Basis.Convert.Pipeline
             List<(PlannedJiggleRig Planned, ResolvedJiggleRig Resolved)> plannedRigs =
                 ResolveRigs(plan, roots, target, result);
             List<ResolvedBasisConstraint> constraints = ResolveConstraints(plan, roots, target, result);
+            List<(Transform Host, ContactPlan Plan)> contacts = new List<(Transform, ContactPlan)>();
+            foreach (PlannedContact contact in plan.SelectedContacts())
+            {
+                if (TryTranslate(plan, roots, target, contact.Source, contact.SourceHost,
+                        out Transform host, out bool removed))
+                {
+                    contacts.Add((host, contact.Plan));
+                    continue;
+                }
+
+                result.ContactsSkipped++;
+                result.Diagnostics.Add(removed ? DiagnosticSeverity.Mapped : DiagnosticSeverity.Warning,
+                    removed ? "apply.removedOnInstance" : "apply.unresolved",
+                    $"Contact {contact.Describe()} has no target and was skipped.");
+            }
+
             ResolvedBasisAvatar descriptor = ResolveDescriptor(plan, roots, target, result);
             List<ResolvedHeadChop> headChops = ResolveHeadChops(plan, roots, target, result);
             List<LocatedVixxyControl> controls = ResolveVixxyControls(plan, roots, target, result);
@@ -138,6 +158,12 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 rigs[planned] = written;
                 result.Written.Add(written);
                 result.RigsWritten++;
+            }
+
+            foreach (var contact in contacts)
+            {
+                BasisContactWriter.Write(contact.Host, contact.Plan, undoName);
+                result.ContactsWritten++;
             }
 
             foreach (ResolvedBasisConstraint resolved in constraints)
@@ -432,6 +458,23 @@ namespace yuna0x0.Basis.Convert.Pipeline
                     plan.Descriptor.SourceBlinkMesh),
             };
 
+            foreach (var entry in plan.Visibility)
+            {
+                if (!AvatarConversionPlan.IsIncluded(entry.Source))
+                {
+                    continue;
+                }
+
+                if (!TryTranslate(plan, roots, target, entry.Source, entry.Renderer.transform, out Transform node)
+                    || !(node.GetComponent(entry.Renderer.GetType()) is Renderer renderer))
+                {
+                    result.Diagnostics.Add(DiagnosticSeverity.Dropped, "vrm.firstPerson.unresolved",
+                        $"Renderer '{entry.Renderer.name}' is missing on the target.");
+                    continue;
+                }
+                resolved.Visibility[renderer] = entry.Only;
+            }
+
             return resolved;
         }
 
@@ -593,8 +636,10 @@ namespace yuna0x0.Basis.Convert.Pipeline
 
                 resolved.Renderers.AddRange(control.Renderers);
 
+#if WATARI_HAS_COMMS
                 VixxyWriter.Write(resolved, undoName);
                 result.VixxyControlsWritten++;
+#endif
             }
         }
 
@@ -728,6 +773,18 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 }
             }
 
+            foreach (PlannedContact planned in plan.SelectedContacts())
+            {
+                if (TryTranslate(plan, roots, target, planned.Source, planned.SourceHost, out Transform host))
+                {
+                    Component match = BasisContactWriter.Find(host, planned.Plan, found);
+                    if (match != null)
+                    {
+                        found.Add(match);
+                    }
+                }
+            }
+
             FindReplaceableOnRoot(plan, targetRoot, found);
 
             seen.Clear();
@@ -757,6 +814,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
         private static void FindReplaceableOnRoot(
             AvatarConversionPlan plan, GameObject targetRoot, List<Component> found)
         {
+#if WATARI_HAS_COMMS
             HashSet<string> titles = new HashSet<string>();
             foreach (PlannedVixxyControl planned in plan.SelectedVixxyControls())
             {
@@ -785,6 +843,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
                     }
                 }
             }
+#endif
 
             HashSet<string> labels = new HashSet<string>();
             foreach (PlannedAuthoredMotion planned in plan.SelectedAuthoredMotions())

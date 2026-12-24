@@ -6,36 +6,26 @@ import styles from './styles.module.css';
 const features = [
   {
     Icon: Rotate3d,
-    title: 'Physics, constraints, menus and motion',
+    title: 'Avatar components',
     description: (
-      <>
-        PhysBones, VRM spring bones and Dynamic Bone become Basis jiggle physics, VRChat and
-        VRM constraints become their Basis equivalents, the avatar descriptor and head chop become{' '}
-        <code>BasisAvatar</code> and <code>BasisHeadChop</code>, menu toggles and VRM expressions
-        are rebuilt as HVR Vixxy controls, and animation that plays on its own becomes authored
-        motion.
-      </>
+      <>Convert physics, contacts, constraints and rotation animation. Carry over eye height,
+        blink, visemes and first-person visibility.</>
     ),
   },
   {
     Icon: ScanBox,
-    title: 'Read by component, not by platform',
+    title: 'Clothing and controls',
     description: (
-      <>
-        An avatar is read for the components it carries, so one using nothing but Dynamic Bone
-        converts as readily as a VRChat avatar or a VRM. Clothing and accessories are prefabs of
-        their own and are read as such; any of them can be left out.
-      </>
+      <>Scan clothing with the avatar or select individual accessories. Add HVR Basis Comms
+        to rebuild supported menu controls and VRM expressions in Vixxy.</>
     ),
   },
   {
     Icon: Eye,
-    title: 'Approximations reported',
+    title: 'Conversion report',
     description: (
-      <>
-        Anything approximated or dropped is reported with a reason before anything is written, under
-        a stable code. One undo reverts the components a conversion wrote.
-      </>
+      <>Review rig warnings, approximations and skipped settings before writing changes.
+        Each diagnostic has a code you can look up in the reference.</>
     ),
   },
 ];

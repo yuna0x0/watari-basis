@@ -50,8 +50,8 @@ MonoBehaviour:
       CurveYRangeDegree: 12
   FirstPerson:
     Renderers:
-    - Renderer: {fileID: 0}
-      FirstPersonFlag: 2
+    - Renderer: Face
+      FirstPersonFlag: 3
 --- !u!114 &11400001
 MonoBehaviour:
   m_ObjectHideFlags: 0

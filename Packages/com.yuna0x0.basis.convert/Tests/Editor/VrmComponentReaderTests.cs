@@ -100,6 +100,15 @@ namespace yuna0x0.Basis.Convert.Tests
         }
 
         [Test]
+        public void LiveVisibilityUsesTheRendererPath()
+        {
+            var settings = VrmComponentReader.ReadSettings10(ReadOrSkip(Vrm10Path).Instance);
+            Assert.That(settings.Visibility.Count, Is.EqualTo(1));
+            Assert.That(settings.Visibility[0].Path, Is.EqualTo("Face"));
+            Assert.That(settings.Visibility[0].Only, Is.True);
+        }
+
+        [Test]
         public void ReadsTheParametersOfAJoint()
         {
             VrmComponentReader.Result read = ReadOrSkip(Vrm10Path);

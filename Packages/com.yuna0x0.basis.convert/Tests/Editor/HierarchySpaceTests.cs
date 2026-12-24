@@ -75,6 +75,7 @@ namespace yuna0x0.Basis.Convert.Tests
 
             PlannedVixxyControl control = Control(plan, "Long Lashes");
             Assert.That(control, Is.Not.Null, "the toggle's prefab holds no renderer; the avatar's are searched");
+            Assert.That(plan.AllDiagnostics().HasCode("vrcfury.slider.bitWidth"), Is.True);
             Assert.That(control.Plan.Subjects, Has.Count.EqualTo(1));
             Assert.That(control.Plan.Subjects[0].Path, Is.EqualTo("Face"));
             Assert.That(control.Plan.Subjects[0].BlendShapes[0].ShapeName, Is.EqualTo("Smile"));

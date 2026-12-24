@@ -1,26 +1,23 @@
 # Watari
 
-Bring an avatar you already own into [Basis](https://basisvr.org/), with its physics,
-constraints, menus and motion intact.
+Watari converts avatars, clothing and accessories in the Unity Editor for
+[Basis](https://basisvr.org/). Select an avatar in the scene to preview what will change,
+choose the components to convert and review any settings that need manual work.
 
-- **VRChat PhysBones, VRM spring bones and legacy Dynamic Bone** become Basis jiggle physics
-- **VRChat and VRM constraints** become their Basis equivalents
-- **The avatar descriptor and head chop** become `BasisAvatar` and `BasisHeadChop` components
-- **Menu toggles, selectors, radial puppets and VRM expressions** become HVR Vixxy controls
-- **Animation that plays on its own** becomes authored motion, baked to a clip
+Requires the Basis SDK and Jiggle Physics. Add HVR Basis Comms for Vixxy controls.
+Modular Avatar build passes require Modular Avatar, NDMF and HVR Basis NDMF Hook.
 
-An avatar carrying none of those still gets its humanoid rig checked against what Basis's IK
-needs.
+## Convert an avatar
 
-Clothing and accessories convert with the avatar they are worn on.
+1. Import the original avatar and its clothing into a Basis project. Keep the VRChat SDK out
+   of this project. Watari reads the saved data behind missing scripts.
+2. Select the avatar root and open **Tools > Watari > Convert Avatar to Basis**.
+3. Review **Diagnostics** and **Targets**, then press **Convert**.
 
-Open **Tools > Watari > Convert Avatar to Basis**, pick your avatar, and read what it found.
-Nothing is written until you press Convert.
+Undo restores scene changes. Baked animation clips stay in the project.
 
-Documentation: **https://yuna0x0.github.io/watari-basis/**
+[Setup and supported versions](https://yuna0x0.github.io/watari-basis/docs/versions) |
+[Reading the report](https://yuna0x0.github.io/watari-basis/docs/reading-the-report)
 
-Requires a Basis project. The package builds against the Basis SDK, Jiggle Physics and HVR Basis
-Comms, all of which ship with the Basis framework.
-
-MIT licensed. Basis, BasisVR and Basis Framework are trademarks of the Basis Project; this is an
-independent tool, not affiliated with or endorsed by them.
+MIT licensed. Basis, BasisVR and Basis Framework are trademarks of the Basis Project.
+Watari is independent of the Basis Project.

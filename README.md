@@ -1,54 +1,51 @@
 # Watari
 
-Bring an avatar you already own into [Basis](https://basisvr.org/), with its physics,
-constraints, menus and motion intact.
+Watari converts avatars, clothing and accessories in the Unity Editor for
+[Basis](https://basisvr.org/). Select an avatar in the scene to preview what will change,
+choose the components to convert and review any settings that need manual work.
 
-Import the avatar into a Basis project, pick it in the scene, and convert:
+[Installation](https://yuna0x0.github.io/watari-basis/docs/installation) |
+[Conversion guide](https://yuna0x0.github.io/watari-basis/docs/converting-an-avatar) |
+[Compatibility](https://yuna0x0.github.io/watari-basis/docs/versions)
 
-- **VRChat PhysBones, VRM spring bones and legacy Dynamic Bone** become Basis jiggle physics
-- **VRChat and VRM constraints** become their Basis equivalents
-- **The avatar descriptor and head chop** become `BasisAvatar` and `BasisHeadChop` components
-- **Menu toggles, selectors, radial puppets and VRM expressions** become HVR Vixxy controls
-- **Animation that plays on its own** becomes authored motion, baked to a clip
+## What converts
 
-An avatar carrying none of those still gets its humanoid rig checked against what Basis's IK
-needs.
+| Source | Basis output |
+| --- | --- |
+| PhysBones, VRM spring bones, Dynamic Bone | Jiggle Physics rigs and colliders |
+| VRChat and VRM constraints | Basis constraints |
+| VRChat contact senders and receivers | Sphere and capsule contacts |
+| Avatar descriptor, head chop, VRM camera and expression data | Avatar settings, head chops, visibility, blink and visemes |
+| VRCFury Armature Links | Clothing bones attached to the avatar |
+| Supported rotation animation | Authored motion clips |
+| Menu toggles, selectors, radial puppets and VRM expressions | Vixxy controls with HVR Basis Comms |
 
-Clothing and accessories convert with the avatar they are worn on.
+Watari checks humanoid rigs for Basis IK. The report lists approximations and skipped features,
+including animator logic that cannot be represented by a control or a baked clip.
 
-Anything approximated or dropped is reported before anything is written. One undo reverts the
-components a conversion wrote.
+## Install in a Basis project
 
-Documentation: **https://yuna0x0.github.io/watari-basis/**
+Use a [compatible Basis checkout](https://yuna0x0.github.io/watari-basis/docs/versions) and the
+editor in its `ProjectSettings/ProjectVersion.txt`. HVR Basis Comms and the HVR NDMF Hook are
+separate packages. Install them for Vixxy controls and Modular Avatar build passes respectively.
 
-## Installing
-
-The package needs a Basis project.
-
-Add the VPM listing `https://vpm.yuna0x0.com/index.json` in
-[ALCOM](https://vrc-get.anatawa12.com/en/alcom/), or from a terminal with
-[vrc-get](https://github.com/vrc-get/vrc-get) or VRChat's VPM CLI:
-
-```sh
-vrc-get repo add https://vpm.yuna0x0.com/index.json
-vrc-get install com.yuna0x0.basis.convert
-```
-
-With [OpenUPM](https://openupm.com/):
-
-```sh
-openupm add com.yuna0x0.basis.convert
-```
-
-Or by git URL, in Unity's Package Manager under **Install package from git URL**:
+For the current development version, use this Git URL in Unity Package Manager.
 
 ```
 https://github.com/yuna0x0/watari-basis.git?path=/Packages/com.yuna0x0.basis.convert
 ```
 
-Every release also has a `.unitypackage` attached. The
-[documentation](https://yuna0x0.github.io/watari-basis/docs/installation) covers all four in
-full.
+For a published version, see the [installation guide](https://yuna0x0.github.io/watari-basis/docs/installation)
+for VPM, OpenUPM and manual installation.
+
+## Convert an avatar
+
+1. Import the original avatar and its clothing into a Basis project. Keep the VRChat SDK out
+   of this project. Watari reads the saved data behind missing scripts.
+2. Select the avatar root and open **Tools > Watari > Convert Avatar to Basis**.
+3. Review **Diagnostics** and **Targets**, then press **Convert**.
+
+Undo restores scene changes. Baked animation clips stay in the project.
 
 ## Contributing
 

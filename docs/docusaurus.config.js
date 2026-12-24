@@ -12,7 +12,7 @@ const defaultLocale = 'en';
 /** @type {import('@docusaurus/types').Config} */
 const config = {
   title: 'Watari',
-  tagline: 'Converter for Basis: physics, constraints, menus and motion',
+  tagline: 'Convert avatars, clothing and accessories for Basis',
 
   // Set to the GitHub Pages address until a custom domain is pointed at it. With a custom
   // domain, use that as `url` and '/' as `baseUrl`, and add a CNAME file to static/.

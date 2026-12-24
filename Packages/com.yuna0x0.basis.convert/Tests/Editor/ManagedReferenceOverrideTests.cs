@@ -1,5 +1,7 @@
 using System;
+#if WATARI_HAS_COMMS
 using HVR.Vixxy;
+#endif
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -55,6 +57,7 @@ namespace yuna0x0.Basis.Convert.Tests
         /// the probe is HVR's own Vixxy control: its property list is serialized by reference,
         /// which is how the writer fills it.
         /// </summary>
+#if WATARI_HAS_COMMS
         [Test]
         public void UnityRecordsAManagedReferenceOverrideUnderTheEntrysId()
         {
@@ -106,6 +109,7 @@ namespace yuna0x0.Basis.Convert.Tests
             Assert.That(rid.Success, Is.True);
             Assert.That(match.Groups["id"].Value, Is.EqualTo(rid.Groups["id"].Value));
         }
+#endif
 
         [Test]
         public void SetPathReachesAManagedReferenceField()

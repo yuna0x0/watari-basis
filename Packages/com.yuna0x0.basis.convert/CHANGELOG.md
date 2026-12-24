@@ -6,6 +6,24 @@ Notable changes to this package. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- VRChat sphere and capsule contact senders and receivers convert to Basis contacts.
+- VRM 0.x and 1.0 first-person renderer settings carry over to the Basis Avatar.
+- The report flags missing Modular Avatar build support, Reactive Move and Native Facial Tracking.
+- VRCFury slider bit width and Full Controller face tracking overrides are reported.
+
+### Changed
+
+- Requires Unity 6000.7 and a Basis SDK with contact and first-person renderer support.
+- HVR Basis Comms is optional. Controls and switched motions require a compatible 0.x package.
+- Checked VRChat SDK 3.10.7, UniVRM 0.131.5, Modular Avatar 1.20.1, NDMF 1.15.4 and VRCFury 1.1564.0.
+
+### Fixed
+
+- Armature links count toward the selection and respect deselected clothing prefabs.
+- Missing HVR support no longer counts as a manual exclusion in the report.
+
 ## [0.13.2] - 2026-11-06
 
 ### Fixed

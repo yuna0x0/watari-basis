@@ -4,18 +4,15 @@ sidebar_position: 2
 
 # VRM
 
-[VRM](https://vrm.dev/en/) avatars, including everything VRoid Studio exports, carry their physics as spring bones and
-their faces as expressions. Both formats are read: spring bones become Basis jiggle physics, and
-expressions become HVR Vixxy controls.
-
-UniVRM is needed to import a `.vrm` file, not to convert one. A VRM avatar handed over as a
-prefab arrives with its components as missing scripts, and the data is read from the file either
-way.
+Watari reads [VRM](https://vrm.dev/en/) 0.x and 1.0. Spring bones become Jiggle Physics rigs.
+The avatar descriptor carries blink, visemes, eye position and first-person visibility.
+Other supported expressions become a selector with HVR Basis Comms.
 
 ## Bringing in a `.vrm` file
 
-Install [UniVRM](https://github.com/vrm-c/UniVRM) and drag the file into the project. Use 0.131.2
-or newer: 0.131.0 does not compile on the Unity version Basis targets.
+Basis can load a VRM at runtime. To edit and convert the avatar in Unity, install
+[UniVRM](https://github.com/vrm-c/UniVRM) and import the `.vrm` file. A saved text prefab can
+also be scanned with UniVRM missing.
 
 Drag the imported avatar into a scene and convert it. It does not need unpacking, and its assets
 do not need extracting. A prefab saved from it without unpacking converts too, and the report
@@ -66,7 +63,7 @@ that stiffens toward its tip keeps that shape instead of being averaged.
 rig simulates everything under its root. An accessory hanging off a hair bone would start
 swinging, so it is excluded to leave it as still as VRM left it.
 
-**An angle limit is read only if UniVRM imported it.** UniVRM 0.131.4 imports a limit whose
+**An angle limit is read only if UniVRM imported it.** UniVRM 0.131.5 imports a limit whose
 `specVersion` is `1.0`. A limit written as `1.0-draft`, as UniVRM 0.131.3 exports it, is dropped
 on import, so the converted rig has none.
 
@@ -132,16 +129,16 @@ VRM 1.0 has three node constraints, and each becomes a Basis constraint on the o
 
 All three are reported, since none of them is exact.
 
-## Where the eyes sit
+## Eye position and first-person visibility
 
-Both formats record the point the camera sits at as an offset from the head bone. Basis stores
-the same point as the avatar's eye position, so it carries across: a converted VRM avatar has a
-correct eye height instead of one Basis has to guess.
+Both formats store the eye position relative to the head. Watari converts that offset to the
+Basis Avatar's eye position. In VRM 1.0, the largest directional eye rotation limit becomes
+the Basis eye look angle. Unequal limits are reported as `vrm.lookAt.range.uneven`.
 
-A VRM also marks renderers to hide from the wearer or show only to them. Basis hides the head
-bone and everything under it in first person, which covers a face skinned to the head and hats
-parented to it. The flags are reported rather than converted. If something still blocks the
-camera, add a Basis Head Chop naming it.
+With **Avatar descriptor** enabled, renderers marked **Third Person Only** go into
+`FirstPersonHiddenRenderers`. **First Person Only** goes into `FirstPersonOnlyRenderers`.
+Watari resolves each renderer on the scene instance and keeps unrelated entries.
+**Auto** and **Both** add no override. A missing renderer produces `vrm.firstPerson.unresolved`.
 
 ## What does not
 
@@ -152,11 +149,7 @@ camera, add a Basis Head Chop naming it.
   axis, so the plane is written facing Y and reported as `vrm.collider.planeNormal`.
 - **Inside colliders**, which hold bones within a shape. Basis only pushes out, so they are
   written as ordinary colliders and reported. Remove them if the result looks wrong.
-- **Where the avatar looks.** VRM aims the eyes with curves or an expression; Basis drives gaze
-  from the eye bones. Only the eye offset carries over. VRM 0.x look-at components:
-  `vrm.lookAt`. An expression-type look-at has no eye bones, so the eyes stay still:
-  `vrm.lookAt.expression`.
-- **How far the eyes may turn.** A VRM 1.0 range map states a limit per direction, 10 degrees
-  on a VRoid export. The largest becomes the Basis Avatar's eye look angle: `vrm.lookAt.range`,
-  or `vrm.lookAt.range.uneven` when the directions differ.
+- **Where the avatar looks.** Basis drives the eye bones. Watari reports gaze curves and
+  expression-based gaze as `vrm.lookAt` and `vrm.lookAt.expression`.
+
 - **The avatar's metadata**: its title, author and permissions.

@@ -88,6 +88,7 @@ namespace yuna0x0.Basis.Convert.Sources
 
         public bool Saved;
         public bool Slider;
+        public int SliderBitWidthOverride;
         public bool SliderInactiveAtZero;
         public float DefaultSliderValue;
         public bool DefaultOn;
@@ -148,7 +149,7 @@ namespace yuna0x0.Basis.Convert.Sources
         public string ToggleParam = string.Empty;
         public bool IgnoreSaved;
 
-        /// <summary>Face tracking meshes or blendshape sets are set (VRCFury 1.1442.0 with VRChat SDK 3.10.6).</summary>
+        /// <summary>Face tracking meshes, blendshape sets or descriptor overrides are set.</summary>
         public bool HasFaceTracking;
     }
 
@@ -303,6 +304,7 @@ namespace yuna0x0.Basis.Convert.Sources
                 Name = data.Text("name"),
                 Saved = data.Bool("saved"),
                 Slider = data.Bool("slider"),
+                SliderBitWidthOverride = data.Int("sliderBitWidthOverride"),
                 SliderInactiveAtZero = data.Bool("sliderInactiveAtZero"),
                 DefaultSliderValue = data.Float("defaultSliderValue"),
                 DefaultOn = data.Bool("defaultOn"),
@@ -481,7 +483,10 @@ namespace yuna0x0.Basis.Convert.Sources
                 ToggleParam = data.Text("toggleParam"),
                 IgnoreSaved = data.Bool("ignoreSaved"),
                 HasFaceTracking = data.Child("faceTrackingMeshes").Entries().Count > 0
-                    || data.Child("faceTrackingBlendshapeSets").Entries().Count > 0,
+                    || data.Child("faceTrackingBlendshapeSets").Entries().Count > 0
+                    || data.Child("faceTrackingParameterBehaviors").Entries().Count > 0
+                    || data.Bool("disableAvatarDescriptorEyeBoneRotation")
+                    || data.Int("visemeDampenMode") != 0,
             };
 
             foreach (UnityYamlBlock entry in data.Child("controllers").Entries())

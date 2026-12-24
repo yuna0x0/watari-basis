@@ -12,6 +12,12 @@ scripts, and their data is read from the prefab file instead.
 It also changes layers and the collision matrix, which are project-wide, so it breaks Basis
 itself. See [Installing](installation.md).
 
+### Why are menu toggles unavailable?
+
+Check the report for `vixxy.packageMissing` or `vixxy.unsupportedVersion`.
+[Install a compatible HVR Basis Comms package](installation.md) and rescan. If the controls
+were written but do not respond, check for `HVR.Networking` on the avatar.
+
 ### My avatar shows missing scripts everywhere. Is that a problem?
 
 That is the normal state of an imported VRChat avatar in a Basis project, and it is what gets

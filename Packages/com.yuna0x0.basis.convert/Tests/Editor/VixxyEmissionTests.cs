@@ -1,4 +1,6 @@
+#if WATARI_HAS_COMMS
 using HVR.Vixxy;
+#endif
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -101,6 +103,7 @@ namespace yuna0x0.Basis.Convert.Tests
             }
         }
 
+#if WATARI_HAS_COMMS
         [Test]
         public void ConvertingWritesTheControlsAndTheirMenuItems()
         {
@@ -167,6 +170,7 @@ namespace yuna0x0.Basis.Convert.Tests
             TestContext.WriteLine($"blendshape properties written: {shapeProperties}");
             Assert.That(shapeProperties, Is.GreaterThan(0));
         }
+#endif
 
         [Test]
         public void AToggleDoingMoreThanSwitchingObjectsIsLeftAlone()

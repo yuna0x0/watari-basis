@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+#if WATARI_HAS_COMMS
 using HVR.Vixxy;
+#endif
 using UnityEditor;
 using UnityEngine;
 using yuna0x0.Basis.Convert.Model;
@@ -24,6 +26,7 @@ namespace yuna0x0.Basis.Convert.Writers
         public List<Renderer> Renderers = new List<Renderer>();
     }
 
+#if WATARI_HAS_COMMS
     /// <summary>
     /// Creates an HVR Vixxy control and its menu item.
     /// <para>
@@ -337,4 +340,5 @@ namespace yuna0x0.Basis.Convert.Writers
             EditorUtility.SetDirty(item);
         }
     }
+#endif
 }

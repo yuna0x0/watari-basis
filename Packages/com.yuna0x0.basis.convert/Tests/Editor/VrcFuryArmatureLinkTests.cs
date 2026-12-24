@@ -113,6 +113,21 @@ namespace yuna0x0.Basis.Convert.Tests
         }
 
         [Test]
+        public void ArmatureOnlyConversionRespectsTheClothingSelection()
+        {
+            GameObject assembled = Assembled();
+            AvatarConversionPlan plan = AvatarConversionPlanner.Plan(assembled);
+            plan.Options.Physics = plan.Options.Constraints = plan.Options.Contacts = false;
+            plan.Options.Toggles = plan.Options.Motion = plan.Options.Descriptor = false;
+            Assert.That(plan.TotalSelected, Is.EqualTo(1));
+            plan.ArmatureLinks[0].Source.Include = false;
+            Assert.That(plan.TotalSelected, Is.Zero);
+            Assert.That(AvatarConverter.Apply(plan, assembled).BonesLinked, Is.Zero);
+            plan.ArmatureLinks[0].Source.Include = true;
+            Assert.That(AvatarConverter.Apply(plan, assembled).TotalWritten, Is.EqualTo(1));
+        }
+
+        [Test]
         public void TheTargetCanBeLeftOut()
         {
             GameObject assembled = Assembled();

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace yuna0x0.Basis.Convert.Model
@@ -23,7 +24,6 @@ namespace yuna0x0.Basis.Convert.Model
         /// </summary>
         public long HeadBoneFileId;
 
-        /// <summary>Renderers the avatar hides from the wearer's own view.</summary>
         /// <summary>
         /// The eyes are aimed with the look up, down, left and right expressions rather than
         /// with eye bones. Basis rotates eye bones, so such eyes do not follow gaze.
@@ -44,9 +44,10 @@ namespace yuna0x0.Basis.Convert.Model
         public float EyeRotationLimitMinDegrees =>
             EyeRotationLimitsDegrees.Count == 0 ? 0f : Mathf.Min(EyeRotationLimitsDegrees.ToArray());
 
-        public int ThirdPersonOnlyRenderers;
+        // VRM 0.x stores a renderer reference. VRM 1.0 stores a path from the model root.
+        public List<(long FileId, string Path, bool Only)> Visibility = new List<(long, string, bool)>();
 
-        /// <summary>Renderers the avatar shows only to the wearer.</summary>
-        public int FirstPersonOnlyRenderers;
+        public int ThirdPersonOnlyRenderers => Visibility.Count - FirstPersonOnlyRenderers;
+        public int FirstPersonOnlyRenderers => Visibility.Count(entry => entry.Only);
     }
 }

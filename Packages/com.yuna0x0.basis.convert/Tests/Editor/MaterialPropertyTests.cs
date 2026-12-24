@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+#if WATARI_HAS_COMMS
 using HVR.Vixxy;
+#endif
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -219,6 +221,7 @@ namespace yuna0x0.Basis.Convert.Tests
             }
         }
 
+#if WATARI_HAS_COMMS
         [Test]
         public void MaterialPropertiesAreWrittenAsVixxyPropertiesOnTheAvatar()
         {
@@ -271,6 +274,7 @@ namespace yuna0x0.Basis.Convert.Tests
 
             Assert.That(written, Is.GreaterThan(0));
         }
+#endif
 
         private static MaterialPropertyEffect Effect(
             string path, string property, int channel, bool colour, float value)

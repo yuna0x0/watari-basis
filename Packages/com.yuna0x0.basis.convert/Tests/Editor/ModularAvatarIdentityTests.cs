@@ -4,11 +4,23 @@ using yuna0x0.Basis.Convert.Sources;
 namespace yuna0x0.Basis.Convert.Tests
 {
     /// <summary>
-    /// Every component Modular Avatar 1.18.7 ships is named, so none of them comes back as an
+    /// Every component Modular Avatar 1.20.1 ships is named, so none of them comes back as an
     /// unknown script. The guids are the ones in its .meta files.
     /// </summary>
     public class ModularAvatarIdentityTests
     {
+        [Test]
+        public void ReactiveMoveAndNativeFaceTrackingAreRecognised()
+        {
+            const long script = KnownScriptIdentities.LooseScriptFileId;
+            var move = KnownScriptIdentities.Resolve("34bd6a44656b4f2aa58598c1d54e2454", script);
+            var face = KnownScriptIdentities.Resolve("cd2b9ca1994e4dfcb0745960305b0b5f", script);
+            Assert.That(move, Is.EqualTo(SourceComponentKind.MaReactiveMove));
+            Assert.That(KnownScriptIdentities.IsModularAvatarReactive(move), Is.True);
+            Assert.That(face, Is.EqualTo(SourceComponentKind.MaNativeFT));
+            Assert.That(KnownScriptIdentities.IsModularAvatarVrchatOnly(face), Is.True);
+        }
+
         [TestCase("660848d04d7443b5b6fcfb627e6be5ea", SourceComponentKind.MaVertexFilterByAxis)]
         [TestCase("f8e2c9a1b3d44c6d9a7e5f2c1b8d3e4f", SourceComponentKind.MaVertexFilterByBone)]
         [TestCase("96a7b00b1dae4a02b61b29bf02241063", SourceComponentKind.MaVertexFilterByMask)]

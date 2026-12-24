@@ -126,6 +126,8 @@ namespace yuna0x0.Basis.Convert.Tests
             }
 
             Assert.That(Read().HasFaceTracking, Is.False);
+            Assert.That(Read("        disableAvatarDescriptorEyeBoneRotation: 1").HasFaceTracking, Is.True);
+            Assert.That(Read("        visemeDampenMode: 1").HasFaceTracking, Is.True);
             Assert.That(Read("        faceTrackingMeshes: []", "        faceTrackingBlendshapeSets: []")
                 .HasFaceTracking, Is.False);
             Assert.That(Read(

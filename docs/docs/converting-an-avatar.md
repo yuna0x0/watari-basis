@@ -6,11 +6,12 @@ sidebar_position: 3
 
 ## 1. Import the avatar
 
-Import the avatar's `.unitypackage` into your Basis project. Its VRChat components will show as
-missing scripts in the inspector, which is expected: the VRChat SDK is not installed, and the
-data those components hold is read from the prefab file instead.
+Import the original prefab with its dependencies and place it in a scene. Add clothing and
+accessories under the avatar root. Keep missing VRChat scripts in place so Watari can read
+the saved component data. Save the scene before scanning scene-only components.
 
-Drag the avatar into a scene, then add any clothing and accessories you want on it.
+For a raw `.vrm` file, follow [the VRM import steps](what-converts/vrm.md). For controls,
+check the [HVR package requirements](installation.md#project-requirements).
 
 ## 2. Open the window
 
@@ -30,43 +31,30 @@ components it found, and what a conversion would produce. Nothing has been writt
 
 ## 3. Read what it found
 
-The summary lists what was found and what will be written. **Diagnostics** groups the rest by
-severity:
+Compare the source counts with the proposed output. Expand **Diagnostics** for missing
+references, skipped settings and approximations. For example, a box contact can appear in
+the source count without creating a Basis receiver.
 
-- **Warnings**: converts, but not the way it worked before.
-- **Dropped**: no Basis equivalent.
-- **Approximated**: fitted onto a Basis setting that does not mean quite the same thing.
-- **Mapped**: carried across as it was.
-
-[Reading the report](reading-the-report.md) covers what these mean in practice.
+Look up each code in [Reading the report](reading-the-report.md).
 
 ## 4. Choose what to convert
 
-By default everything is converted. Under **Targets** you can switch off whole kinds:
-physics, constraints, the avatar descriptor, menu toggles, authored motion. Turning on
-**Advanced** adds colliders, and a checkbox for each individual prefab, rig, constraint, toggle
-and motion.
+Use **Targets** to select categories. **Advanced** adds colliders, tuning and individual
+prefab and item choices. Check the selection before converting another avatar. Watari remembers
+category settings between sessions.
 
 See [Conversion options](conversion-options.md).
 
 ## 5. Convert
 
-The **Convert** button names how many components it will write. Press it and they go onto the
-avatar in the scene, under a single undo step, and the window reports what it wrote.
+The **Convert** button shows the number of selected items. Watari applies the selection to the
+scene in one undo step and reports the result.
 
-If the avatar already carries components from a previous conversion on the same bones, you are
-asked before they are replaced. Anything elsewhere on the avatar is left alone.
+Check the replacement prompt for existing components that match this selection.
+For [contacts](what-converts/contacts.md#converting-again), this includes matching tags and
+position. Undo restores scene changes, including unpacked clothing and removed UniVRM drivers.
 
-If the avatar has animation that plays on its own, a clip is baked into the project beside the
-animation it came from. That is a file rather than a component, so it is the one thing an undo
-leaves behind. See [Authored motion](what-converts/authored-motion.md).
-
-{/*
-  IMAGE PLACEHOLDER: the window after a conversion, with the green result line and the summary
-  of what was written.
-  Save as docs/static/img/window-converted.webp, then replace this comment with:
-  ![The window after converting](/img/window-converted.webp)
-*/}
+[Baked motion clips](what-converts/authored-motion.md) are project assets and survive undo.
 
 ## 6. Check the result
 

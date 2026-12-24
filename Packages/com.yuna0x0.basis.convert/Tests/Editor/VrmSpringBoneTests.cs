@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using BasisAvatar = Basis.Scripts.BasisSdk.BasisAvatar;
 using UnityEditor;
 using UnityEngine;
 using yuna0x0.Basis.Convert.Mapping;
@@ -516,15 +517,46 @@ namespace yuna0x0.Basis.Convert.Tests
             }
         }
 
-        [Test]
-        public void FirstPersonRendererFlagsAreReported()
+        [TestCase(Vrm0Path, false)]
+        [TestCase(Vrm10Path, true)]
+        public void FirstPersonVisibilityUsesInstanceRenderers(string path, bool only)
         {
-            // Basis hides the head bone and everything under it, which covers the usual case,
-            // so the flags are reported rather than turned into head chop targets.
-            AvatarConversionPlan plan = Plan(Vrm0Path);
-
-            Assert.That(plan.VrmSettings.ThirdPersonOnlyRenderers, Is.EqualTo(1));
+            AvatarConversionPlan plan = Plan(path);
             Assert.That(plan.AllDiagnostics().HasCode("vrm.firstPerson"), Is.True);
+            GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(
+                AssetDatabase.LoadAssetAtPath<GameObject>(path));
+            try
+            {
+                Renderer face = instance.transform.Find("Face").GetComponent<Renderer>();
+                Renderer other = new GameObject("Other").AddComponent<MeshRenderer>();
+                other.transform.SetParent(instance.transform);
+                BasisAvatar avatar = instance.GetComponent<BasisAvatar>();
+                if (avatar == null)
+                {
+                    avatar = instance.AddComponent<BasisAvatar>();
+                }
+                avatar.FirstPersonOnlyRenderers = new[] { other };
+                plan.Options.Physics = plan.Options.Toggles = plan.Options.Constraints = false;
+                Assert.That(plan.Visibility.Count, Is.EqualTo(1));
+                Assert.That(AvatarConversionPlan.IsIncluded(plan.Visibility[0].Source), Is.True);
+                Assert.That(plan.Visibility[0].Only, Is.EqualTo(only));
+                Assert.That(plan.Visibility[0].Renderer.name, Is.EqualTo("Face"));
+                Assert.That(plan.DescriptorSelected, Is.True);
+                var result = AvatarConverter.Apply(plan, instance);
+                Assert.That(result.DescriptorWritten, Is.True, string.Join("\n", result.Diagnostics));
+                Assert.That(instance.GetComponents<BasisAvatar>(), Has.Length.EqualTo(1));
+                Assert.That(only ? avatar.FirstPersonOnlyRenderers : avatar.FirstPersonHiddenRenderers,
+                    Does.Contain(face), string.Join("\n", result.Diagnostics));
+                AvatarConverter.Apply(plan, instance);
+                Assert.That(avatar.FirstPersonHiddenRenderers,
+                    Is.EqualTo(only ? new Renderer[0] : new[] { face }));
+                Assert.That(avatar.FirstPersonOnlyRenderers,
+                    Is.EqualTo(only ? new[] { other, face } : new[] { other }));
+            }
+            finally
+            {
+                Object.DestroyImmediate(instance);
+            }
         }
 
         [Test]

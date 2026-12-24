@@ -18,9 +18,8 @@ pnpm build     # production build into build/
 
 ## Images
 
-Pages carry `IMAGE PLACEHOLDER` comments naming the file to add and what it should show. Adding
-one means saving the image under `static/img/` and replacing the comment with the markdown the
-comment quotes.
+See [the screenshot list](static/img/PLACEHOLDERS.md) for filenames and page locations.
+Keep identifying paths and assets out of screenshots.
 
 ## Adding a language
 

@@ -4,10 +4,16 @@ sidebar_position: 5
 
 # Menu toggles
 
-Basis has no expression menu, and no FX layer. What it has is
-[HVR Vixxy](https://docs.hai-vr.dev/docs/basis/avatar-customization/vixxy), which ships with
-Basis and holds a control as a set of choices with a value per choice. Menu toggles are rebuilt
-as Vixxy controls with a menu item each.
+Watari traces a menu parameter through its animator layer and builds an
+[HVR Vixxy](https://docs.hai-vr.dev/docs/basis/avatar-customization/vixxy) control with a menu
+item. Each choice stores the values to set on the avatar.
+
+Install [HVR Basis Comms](../installation.md) before converting controls. Add `HVR.Networking`
+to the avatar for control initialization. If the package is absent, the scan still lists the
+controls. Switched motions stay with their controls, and independent motions remain available.
+
+The [tested version](../versions.md) supports material properties. Material swaps, layered
+opacity, component conditions and mesh region switches are outside this conversion path.
 
 ## How a toggle is found
 

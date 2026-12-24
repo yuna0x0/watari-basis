@@ -108,6 +108,8 @@ namespace yuna0x0.Basis.Convert.Reporting
             text.AppendLine($"- VRM spring chains found: {plan.VrmChainsFound}");
             text.AppendLine($"- VRM expressions found: {plan.VrmExpressionsFound}");
             text.AppendLine($"- Colliders found: {plan.CollidersFound}");
+            text.AppendLine($"- Contacts found: {plan.ContactsFound}");
+            text.AppendLine($"- Basis contacts planned: {plan.Contacts.Count}");
             text.AppendLine($"- Constraints found: {plan.ConstraintsFound}");
             text.AppendLine($"- Head chops found: {plan.HeadChopsFound}");
             text.AppendLine($"- Jiggle rigs planned: {plan.Rigs.Count}");
@@ -118,13 +120,16 @@ namespace yuna0x0.Basis.Convert.Reporting
             text.AppendLine("- Avatar descriptor: "
                 + (plan.Descriptor == null
                     ? "none found"
-                    : plan.DescriptorSelected ? "converted" : "found, left out"));
+                    : !plan.DescriptorSelected ? "found, left out"
+                    : result == null ? "selected"
+                    : result.DescriptorWritten ? "converted" : "skipped"));
 
             if (plan.Unresolved > 0)
             {
                 text.AppendLine($"- Could not be placed: {plan.Unresolved}");
             }
 
+            text.AppendLine($"- Selected: {plan.TotalSelected}");
             WriteExclusions(plan, text);
 
             if (result != null)
@@ -185,6 +190,19 @@ namespace yuna0x0.Basis.Convert.Reporting
                     {
                         text.AppendLine($"  - {group.Messages[i]}");
                     }
+                }
+
+                text.AppendLine();
+            }
+
+            if (plan.Contacts.Count > 0)
+            {
+                text.AppendLine("## Contacts");
+                text.AppendLine();
+                foreach (PlannedContact contact in plan.Contacts)
+                {
+                    text.AppendLine($"- {contact.Describe()}" + Suffix(plan.Options.Contacts
+                        && contact.Include && AvatarConversionPlan.IsIncluded(contact.Source)));
                 }
 
                 text.AppendLine();
@@ -265,22 +283,32 @@ namespace yuna0x0.Basis.Convert.Reporting
             int individually = 0;
             if (plan.Options.Physics)
             {
-                individually += plan.Rigs.Count - plan.SelectedRigCount;
+                individually += plan.Rigs.Count(item => !item.Include);
+            }
+
+            if (plan.Options.Contacts)
+            {
+                individually += plan.Contacts.Count(item => !item.Include);
             }
 
             if (plan.Options.Constraints)
             {
-                individually += plan.Constraints.Count - plan.SelectedConstraintCount;
+                individually += plan.Constraints.Count(item => !item.Include);
             }
 
             if (plan.Options.Toggles)
             {
-                individually += plan.VixxyControls.Count - plan.SelectedVixxyControlCount;
+                individually += plan.VixxyControls.Count(item => !item.Include);
             }
 
             if (plan.Options.Motion)
             {
-                individually += plan.AuthoredMotions.Count - plan.SelectedAuthoredMotionCount;
+                individually += plan.AuthoredMotions.Count(item => !item.Include);
+            }
+
+            if (plan.Options.ArmatureLinks)
+            {
+                individually += plan.ArmatureLinks.Count(item => !item.Include);
             }
 
             if (plan.Options.Descriptor && plan.Descriptor != null && !plan.Descriptor.Include)

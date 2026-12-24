@@ -12,6 +12,7 @@ namespace yuna0x0.Basis.Convert.Writers
         public GameObject Root;
         public SkinnedMeshRenderer VisemeMesh;
         public SkinnedMeshRenderer BlinkMesh;
+        public Dictionary<Renderer, bool> Visibility = new Dictionary<Renderer, bool>();
     }
 
     /// <summary>
@@ -84,6 +85,23 @@ namespace yuna0x0.Basis.Convert.Writers
                 component.EyeMaxLookAngle = BasisAvatar.ClampEyeMaxLookAngle(plan.EyeMaxLookAngleDegrees);
             }
 
+            if (avatar.Visibility.Count > 0)
+            {
+                List<Renderer> hidden = new List<Renderer>(component.FirstPersonHiddenRenderers
+                    ?? System.Array.Empty<Renderer>());
+                List<Renderer> only = new List<Renderer>(component.FirstPersonOnlyRenderers
+                    ?? System.Array.Empty<Renderer>());
+                foreach (var entry in avatar.Visibility)
+                {
+                    hidden.RemoveAll(r => r == entry.Key);
+                    only.RemoveAll(r => r == entry.Key);
+                    (entry.Value ? only : hidden).Add(entry.Key);
+                }
+                component.FirstPersonHiddenRenderers = hidden.ToArray();
+                component.FirstPersonOnlyRenderers = only.ToArray();
+            }
+
+            PrefabUtility.RecordPrefabInstancePropertyModifications(component);
             EditorUtility.SetDirty(component);
             return component;
         }

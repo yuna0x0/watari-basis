@@ -4,31 +4,24 @@ sidebar_position: 7
 
 # Modular Avatar
 
-[Modular Avatar](https://modular-avatar.nadena.dev/) applies its components at Basis build time
-when it, [NDMF](https://ndmf.nadena.dev/) and the Basis NDMF platform are installed in the project, and much of what it does
-then needs no conversion. Its components are read here so the parts that cannot work on Basis are
-handled rather than silently doing nothing.
+Watari reads [Modular Avatar](https://modular-avatar.nadena.dev/) components from saved
+prefabs even when the package is absent. Keep the components on the original avatar.
 
-Modular Avatar does not need to be installed. Its components are read from the prefab, and every
-one is named in the report.
+## Build-time changes
 
-## Left to Modular Avatar
+**Merge Armature**, **Bone Proxy** and **Mesh Settings** run when the Basis build invokes
+[NDMF](https://ndmf.nadena.dev/). Install Modular Avatar, NDMF and HVR Basis NDMF Hook
+[before building](../installation.md). A missing integration produces
+`modularAvatar.buildHookMissing`.
 
-`Merge Armature`, `Bone Proxy`, `Mesh Settings` and the rest of the components that rearrange
-the hierarchy or the meshes do platform-independent work. They are reported as left alone rather
-than as unrecognised, and nothing is written for them. `Blendshape Sync` and `Parameters` are
-listed with them but their build passes are VRChat-only in Modular Avatar 1.18.7, so they do
-nothing on Basis.
+The [tested hook](../versions.md) invokes the NDMF pipeline. It does not translate menu-driven
+reactive components to Vixxy. Watari handles the supported object toggles when HVR Basis Comms
+is present.
 
 ## Rebuilt
 
-`Menu Item` targets VRChat's expression menu and `Merge Animator` targets its animator layer
-slots, neither of which exists on Basis, so clothing that installs a toggle this way does nothing
-there.
-
-Read together, those two describe a toggle completely: the menu item names the parameter, the
-merged animator holds the layer that implements it. Those are traced and rebuilt as Vixxy
-controls, on the same terms as [menu toggles](menu-toggles.md) from the avatar's own menu.
+A **Menu Item** names the parameter and **Merge Animator** supplies the layer that uses it.
+Watari traces the two together and writes a [Vixxy control](menu-toggles.md).
 
 `Object Toggle` needs no animator. Its objects switch while its own object is active, and the
 menu item on that object drives it. Objects it does not name keep their authored state. An
@@ -39,14 +32,13 @@ Paths inside a merged animator's clips are relative to the object the animator w
 are rebased before anything is resolved. An `Object Toggle` entry is resolved by its object
 reference first, then by its path, which Modular Avatar records from the avatar root.
 
-## Reported, not rebuilt
+## Other components
 
-- `Shape Changer`, `Material Setter` and `Material Swap` react to a menu item or bake a constant
-  at build. Modular Avatar applies the constants itself on Basis when installed with the Basis
-  NDMF platform; the menu-driven ones are listed as `modularAvatar.menus`.
-- Components that act on VRChat's own systems, its colliders, its head chop, its MMD layers.
-  There is nothing for them to act on under Basis, and they are reported as
-  `modularAvatar.vrchatOnly`.
+- Menu-driven **Shape Changer**, **Material Setter** and **Material Swap** actions are reported
+  under `modularAvatar.menus`.
+- **Reactive Move** requires animator-driven constraints (`modularAvatar.reactiveMove`).
+- **Native Facial Tracking** targets the VRChat descriptor (`modularAvatar.nativeFT`).
+- VRChat-specific build operations are reported under `modularAvatar.vrchatOnly`.
 
 ## Not covered
 

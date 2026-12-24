@@ -21,6 +21,30 @@ namespace yuna0x0.Basis.Convert.Sources
             @"^\s*-?\s*(?<key>[A-Za-z_][A-Za-z0-9_]*)\s*:\s*(?<value>.*?)\s*$",
             RegexOptions.Compiled);
 
+        public static string DecodeString(string raw)
+        {
+            if (string.IsNullOrEmpty(raw) || raw.Length < 2)
+            {
+                return raw ?? string.Empty;
+            }
+            if (raw[0] == '\'' && raw[raw.Length - 1] == '\'')
+            {
+                return raw.Substring(1, raw.Length - 2).Replace("''", "'");
+            }
+            if (raw[0] == '"' && raw[raw.Length - 1] == '"')
+            {
+                try
+                {
+                    return Regex.Unescape(raw.Substring(1, raw.Length - 2));
+                }
+                catch (System.ArgumentException)
+                {
+                    return raw;
+                }
+            }
+            return raw;
+        }
+
         public static bool TryParseFloat(string raw, out float value)
         {
             value = 0f;

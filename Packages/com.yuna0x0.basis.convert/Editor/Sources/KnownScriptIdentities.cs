@@ -88,7 +88,7 @@ namespace yuna0x0.Basis.Convert.Sources
         MaWorldScaleObject,
         MaPlatformFilter,
         // Mesh Cutter's vertex filters, and an editor-only helper for moving objects without
-        // their children. Read from Modular Avatar 1.18.7's own .meta files. All of this is
+        // their children. Read from Modular Avatar 1.20.1's own .meta files. All of this is
         // mesh and hierarchy work Modular Avatar does on Basis as well.
         MaVertexFilterByAxis,
         MaVertexFilterByBone,
@@ -111,6 +111,7 @@ namespace yuna0x0.Basis.Convert.Sources
         MaObjectToggle,
         MaShapeChanger,
         MaMaterialSetter,
+        MaReactiveMove,
         MaMaterialSwap,
 
         // Specific to VRChat's own systems, and inert on Basis.
@@ -121,6 +122,7 @@ namespace yuna0x0.Basis.Convert.Sources
         MaMmdLayerControl,
         MaSyncParameterSequence,
         MaRenameVRChatCollisionTags,
+        MaNativeFT,
         MaVRChatSettings,
 
         // Third party authoring tools that carry no runtime behaviour of their own. Named so a
@@ -270,6 +272,8 @@ namespace yuna0x0.Basis.Convert.Sources
                 { ("33dac8cfeaeb4c399ddd90597f849f70", LooseScriptFileId), SourceComponentKind.MaVisibleHeadAccessory },
                 { ("0e2d9f1d69e34b92a96e6cc162770fad", LooseScriptFileId), SourceComponentKind.MaWorldFixedObject },
                 { ("d1d979d3cedd4ddd969f414e2ea04fb8", LooseScriptFileId), SourceComponentKind.MaMmdLayerControl },
+                { ("34bd6a44656b4f2aa58598c1d54e2454", LooseScriptFileId), SourceComponentKind.MaReactiveMove },
+                { ("cd2b9ca1994e4dfcb0745960305b0b5f", LooseScriptFileId), SourceComponentKind.MaNativeFT },
                 { ("934543afe4744213b5621aa13a67e3b4", LooseScriptFileId), SourceComponentKind.MaSyncParameterSequence },
                 { ("04802bf95b218724a9f4b97003067857", LooseScriptFileId), SourceComponentKind.MaRenameVRChatCollisionTags },
                 { ("89c938d7d8a741df99f2eda501b3a6fe", LooseScriptFileId), SourceComponentKind.MaVRChatSettings },

@@ -4,21 +4,24 @@ sidebar_position: 5
 
 # Reading the report
 
-Every conversion produces a report: in the window while you work, and as Markdown through **Copy
-report** or **Save report**. Its first line names the package version and the source releases the
-readers were checked against; see [Versions checked](versions.md).
+Start with the summary. **Found** counts source components. **Planned** counts the outputs
+Watari could construct. **Selected** reflects the enabled targets, available packages and
+individual choices. After conversion, compare **Written** with the skipped items.
+
+Use **Copy report** or **Save report** for the Markdown version. The header lists the package
+version and [source releases](versions.md). Remove private paths and asset names before sharing.
 
 ## Severities
 
-| Heading | Meaning |
+| Heading | What to check |
 |---|---|
-| Warnings | Converts, but not the way it worked before, or something could not be read. |
-| Dropped | No Basis equivalent. |
-| Approximated | Fitted onto a Basis setting that does not mean quite the same thing. |
-| Mapped | Carried across as it was. Listed so the report is complete. |
+| Warnings | Resolve missing references, dependencies or input files before converting again. |
+| Dropped | A source setting was skipped. Check whether the remaining output meets your needs. |
+| Approximated | The target behaves differently. Test the affected part of the avatar. |
+| Mapped | A setting was carried over or handled by an existing system. |
 
-Entries with the same code are grouped, with a count and one example. In the saved report, a
-warning lists every distinct message under its example, so each object a warning names is shown.
+Each code groups related entries with a count and an example. The saved report includes each
+distinct warning message.
 
 ## Codes
 
@@ -57,7 +60,8 @@ on the case; the usual one is given.
 | `vrcfury.action.unresolved` | Warning | An action names an object, blendshape or renderer that is not on the avatar. That part was left out. |
 | `vrcfury.fullController.assetMissing` | Warning | A Full Controller names a controller, menu or parameter asset that could not be read. |
 | `vrcfury.fullController.untraced` | Dropped | A Full Controller's menu controls traced to no toggle layer in its FX controller. |
-| `vrcfury.fullController.faceTracking` | Dropped | A Full Controller's face tracking meshes and blendshape sets were not converted. |
+| `vrcfury.fullController.faceTracking` | Dropped | Face tracking and eye bone overrides were skipped. |
+| `vrcfury.slider.bitWidth` | Dropped | Vixxy does not use the source slider's network bit width. |
 | `vrcfury.armatureLink` | Mapped | How many Armature Links are applied and how many clothing bones go under the avatar's. |
 | `vrcfury.armatureLink.unresolved` | Warning | The link's target could not be found: the avatar has no humanoid rig, the bone or object is missing, or the clothing was scanned on its own. |
 | `vrcfury.armatureLink.auto` | Approximated | A link in VRCFury's old Auto mode. A mesh outside the link root skinned to it merges the whole tree, as VRCFury decides. |
@@ -248,10 +252,35 @@ on the case; the usual one is given.
 | `headChop.head.ignored` | Dropped | An entry named the humanoid Head. Basis scales the Head itself and ignores such entries. |
 | `headChop.condition.dropped` | Approximated | A head chop bone was scaled away only in VR or only on desktop. Basis scales it away in both. |
 | `headChop.target.unresolved` | Warning | A head chop bone could not be resolved and was dropped. |
-| `contacts.dropped` | Dropped | VRChat contacts were found. Basis has no contact system. |
 | `raycast.dropped` | Dropped | VRChat raycast components were found. Basis has nothing that fires a ray into animator parameters. |
 | `audio.spatial.dropped` | Dropped | VRChat spatial audio settings were found. The Unity AudioSource stays; the VRChat settings have no counterpart. |
 | `vrchat.buildSettings` | Mapped | Per-platform overrides or impostor settings. They instruct VRChat's uploader and carry no behaviour. |
+
+### Contacts
+
+See [Contacts](what-converts/contacts.md) for output modes and filters.
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `contact.mapped` | Mapped | Number of senders and receivers planned. |
+| `contact.disabled` | Mapped | The disabled contact was skipped. |
+| `contact.shape` | Dropped | Only spheres and capsules are supported. |
+| `contact.mode` | Dropped | The receiver mode is unknown. |
+| `contact.localOnly` | Dropped | The local-only restriction cannot be preserved. |
+| `contact.contentTypes` | Dropped | The sender or receiver content filter cannot be preserved. |
+| `contact.noTags` | Dropped | No usable collision tags remained. |
+| `contact.tagCase` | Approximated | Basis matches tags without regard to case. |
+| `contact.finger` | Approximated | A tag for an individual finger requires an explicit sender. |
+| `contact.tags` | Dropped | Blank, padded or excess tags were omitted. |
+| `contact.unresolved` | Warning | The contact root could not be located. |
+| `contact.root` | Approximated | A different root determines when the contact is active. |
+| `contact.size` | Approximated | Radius or height was clamped to the Basis limit. |
+| `contact.onEnter` | Approximated | A 0.2 second pulse replaces entry velocity logic. |
+| `contact.parameter` | Approximated | Comms can forward a local value. Animator logic stays behind. |
+| `contact.parameterLength` | Dropped | Comms ignores parameter names longer than 128 characters. |
+| `contact.faceProximity` | Dropped | Face proximity was skipped. |
+| `contact.materials` | Dropped | Receiver material writes were skipped. |
+| `contact.advancedParameters` | Dropped | Additional collision and sender parameters were skipped. |
 
 ### Menu toggles
 
@@ -264,6 +293,8 @@ on the case; the usual one is given.
 | `expressions.assetMissing` | Warning | A menu or parameter asset the descriptor names is not in the project. A build tool's output under `Packages/` is left out of a unitypackage export; copy that folder with its `.meta` files. |
 | `expressions.assetNotText` | Warning | The menu or parameters sit in a file stored in binary form. VRCFury saves a built copy's menus that way, and only its own project can save the file again. |
 | `expressions.assetUnread` | Warning | The file is text but holds no menu or parameters at the file id the descriptor names. |
+| `vixxy.packageMissing` | Dropped | [Install HVR Basis Comms](installation.md) to write controls and their switched motions. |
+| `vixxy.unsupportedVersion` | Warning | Comms 1.x or later is installed. Watari skips controls and their switched motions. |
 | `vixxy.rebuilt` | Mapped | The count of menu toggles rebuilt as Vixxy controls, each with a menu item. |
 | `vixxy.address` | Mapped | Controls carry their parameter name as the Vixxy address, so an OSC float sent to `/avatar/parameters/<name>` drives them. |
 | `vixxy.sharedParameter` | Mapped | Parameters that drive more than one control, with the count for each. One value moves all of them. |
@@ -282,6 +313,9 @@ on the case; the usual one is given.
 | `fx.layersUnread` | Dropped | FX layers nothing read, by name. Only menu-steered layers and layers that play on their own are read. |
 | `fx.controllerMissing` | Warning | The FX controller the descriptor names is not in the project, so nothing was traced. Same cause and fix as `expressions.assetMissing`. |
 | `vixxy.rendererMissing` | Warning | The control sets a renderer or blendshape that is not in this avatar. |
+| `modularAvatar.buildHookMissing` | Warning | Check Modular Avatar, NDMF and HVR Basis NDMF Hook before building. |
+| `modularAvatar.reactiveMove` | Dropped | Reactive Move requires animator-driven constraints. |
+| `modularAvatar.nativeFT` | Dropped | Native Facial Tracking targets the VRChat descriptor. |
 | `modularAvatar.hierarchy` | Mapped | Modular Avatar components that rearrange the hierarchy or meshes. Left to Modular Avatar, which applies them at Basis build time when installed with the Basis NDMF platform. |
 | `modularAvatar.menus` | Dropped | Modular Avatar menu and animator components. See [Modular Avatar](what-converts/modular-avatar.md). |
 | `modularAvatar.togglesRebuilt` | Mapped | How many Modular Avatar menu toggles became Vixxy controls. |
@@ -322,7 +356,9 @@ on the case; the usual one is given.
 | `vrm.blink` | Mapped | Blink was taken from the avatar's own blink expression. |
 | `vrm.eyePosition` | Mapped | The eye offset became the Basis eye position. |
 | `vrm.eyePosition.noRig` | Warning | The avatar states an eye offset, but the rig is not humanoid with a head mapped. |
-| `vrm.firstPerson` | Dropped | Renderers marked to hide from the wearer. Basis hides the head bone instead. |
+| `vrm.firstPerson` | Mapped | Explicit first-person and third-person visibility entries on Basis Avatar. |
+| `vrm.firstPerson.unresolved` | Dropped | A source or target renderer could not be found. |
+| `vrm.firstPerson.noAvatar` | Dropped | No avatar descriptor is available to hold the renderer lists. |
 | `vrm.lookAt` | Dropped | VRM 0.x look-at components. Basis drives gaze from the eye bones itself. |
 | `vrm.lookAt.expression` | Dropped | The avatar aims its eyes with expressions, not eye bones, so its eyes do not follow gaze. |
 | `vrm.lookAt.range` | Mapped | The eye rotation limit was written to the Basis Avatar. |

@@ -4,15 +4,25 @@ sidebar_position: 2
 
 # Installing
 
-Watari installs into a Basis project as a Unity package. It builds against the Basis SDK,
-Jiggle Physics and HVR Basis Comms, all of which ship with the Basis framework, so a Basis
-project already has everything it needs.
+## Project requirements
 
-A Basis project is the `Basis` folder inside the Basis framework download, opened in Unity, as
-described in Basis's [avatar setup](https://docs.basisvr.org/en/docs/avatar/setup). In any other
-project ALCOM reports **Some packages are not found** for `com.basis.sdk`,
-`dev.hai-vr.basis.comms` and `com.gator-dragon-games.jigglephysics`. Basis's own VPM listing does
-not satisfy them: its `0.0.1` is a May 2026 build that Watari does not compile against.
+Open the `Basis` subfolder of a [Basis checkout](https://github.com/BasisVR/Basis)
+in the Unity editor named in `ProjectSettings/ProjectVersion.txt`. Check the
+[revision and package versions](versions.md) before installing. Different Basis releases can
+report the same SDK version, `0.0.1`. Watari needs the contact and first-person renderer APIs.
+
+The Basis SDK and Jiggle Physics are required. Add optional packages for the features you use.
+
+| Feature | Additional setup |
+| --- | --- |
+| Vixxy controls and contact parameters | [HVR Basis Comms](https://github.com/BasisVR/HVRBasisComms) in the project and `HVR.Networking` on the avatar |
+| Freehand menu | [HVR Basis Freehand Menu](https://github.com/BasisVR/HVRBasisFreehandMenu) |
+| Modular Avatar hierarchy and mesh passes | Modular Avatar, NDMF, its Harmony dependency and [HVR Basis NDMF Hook](https://github.com/BasisVR/HVRBasisNDMF) |
+| Importing a raw `.vrm` for editing | [UniVRM](what-converts/vrm.md) |
+
+The [Basis Labs preset](https://github.com/BasisVR/Basis/blob/developer/Basis/bpm-presets/basis-labs.json)
+lists the HVR packages. Without Comms, Watari still scans menu controls and reports
+`vixxy.packageMissing`. Other targets remain available.
 
 :::danger Do not install the VRChat SDK into a Basis project
 
@@ -23,7 +33,11 @@ and layers 6 to 11 for its player, avatar and interaction handling, so this brea
 
 :::
 
-Four ways to install it.
+## Choose an installation method
+
+Use one method per project. [Git URL](#git-url) tracks development unless pinned.
+[VPM](#vpm), [OpenUPM](#openupm) and [manual packages](#manual) install published versions.
+Features listed under **Unreleased** in the changelog require the development version.
 
 ## VPM
 
@@ -108,12 +122,6 @@ https://github.com/yuna0x0/watari-basis.git?path=/Packages/com.yuna0x0.basis.con
 
 Add `#v{{VERSION}}` to the end to pin a version. Packages added this way are updated by removing and
 re-adding them, or by changing the version at the end of the URL.
-
-{/*
-  IMAGE PLACEHOLDER: Unity's Package Manager with the git URL field filled in.
-  Save as docs/static/img/install-package-manager.webp, then replace this comment with:
-  ![Adding the package by git URL](/img/install-package-manager.webp)
-*/}
 
 ## Manual
 

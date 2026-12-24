@@ -301,15 +301,11 @@ namespace yuna0x0.Basis.Convert.Sources
                 }
             }
 
-            CountFirstPersonFlags(vrm.FindProperty("FirstPerson.Renderers"), settings);
+            ReadVisibility(vrm.FindProperty("FirstPerson.Renderers"), settings);
             return settings;
         }
 
-        /// <summary>
-        /// Counts the renderers hidden from one view or the other. Both formats write the same
-        /// four values in the same order: auto, both, third person only, first person only.
-        /// </summary>
-        private static void CountFirstPersonFlags(
+        private static void ReadVisibility(
             SerializedProperty renderers, VrmAvatarSettingsData settings)
         {
             if (renderers == null || !renderers.isArray)
@@ -319,21 +315,11 @@ namespace yuna0x0.Basis.Convert.Sources
 
             for (int i = 0; i < renderers.arraySize; i++)
             {
-                SerializedProperty flag = renderers.GetArrayElementAtIndex(i)
-                    .FindPropertyRelative("FirstPersonFlag");
-
-                if (flag == null)
+                SerializedProperty entry = renderers.GetArrayElementAtIndex(i);
+                int flag = entry.FindPropertyRelative("FirstPersonFlag")?.intValue ?? 0;
+                if (flag == 2 || flag == 3)
                 {
-                    continue;
-                }
-
-                if (flag.intValue == 2)
-                {
-                    settings.ThirdPersonOnlyRenderers++;
-                }
-                else if (flag.intValue == 3)
-                {
-                    settings.FirstPersonOnlyRenderers++;
+                    settings.Visibility.Add((0L, entry.FindPropertyRelative("Renderer")?.stringValue, flag == 3));
                 }
             }
         }

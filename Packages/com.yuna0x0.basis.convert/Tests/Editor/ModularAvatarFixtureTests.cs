@@ -67,6 +67,7 @@ namespace yuna0x0.Basis.Convert.Tests
             Assert.That(activation.Choices[1], Is.False, "On hides it, as the component says.");
         }
 
+#if WATARI_HAS_COMMS
         [Test]
         public void ConvertingWritesTheControl()
         {
@@ -84,6 +85,7 @@ namespace yuna0x0.Basis.Convert.Tests
                 Object.DestroyImmediate(instance);
             }
         }
+#endif
     
 }
 }

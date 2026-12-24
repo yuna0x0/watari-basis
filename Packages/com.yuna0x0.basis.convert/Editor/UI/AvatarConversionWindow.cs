@@ -1,8 +1,12 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Basis.Scripts.BasisSdk.Constraints;
+using Basis.Scripts.BasisSdk.Contacts;
 using GatorDragonGames.JigglePhysics;
+#if WATARI_HAS_COMMS
 using HVR.Vixxy;
+#endif
 using UnityEditor;
 using UnityEngine;
 using yuna0x0.Basis.Convert.Mapping;
@@ -35,6 +39,7 @@ namespace yuna0x0.Basis.Convert.UI
         private bool _showSources = true;
         private bool _showRigs = true;
         private bool _showConstraints;
+        private bool _showContacts;
         private bool _showToggles;
         private bool _showMotions;
         private bool _showDiagnostics = true;
@@ -96,6 +101,7 @@ namespace yuna0x0.Basis.Convert.UI
             _options.Physics = EditorPrefs.GetBool(PrefsPrefix + "physics", true);
             _options.Colliders = EditorPrefs.GetBool(PrefsPrefix + "colliders", true);
             _options.Constraints = EditorPrefs.GetBool(PrefsPrefix + "constraints", true);
+            _options.Contacts = EditorPrefs.GetBool(PrefsPrefix + "contacts", true);
             _options.Descriptor = EditorPrefs.GetBool(PrefsPrefix + "descriptor", true);
             _options.Toggles = EditorPrefs.GetBool(PrefsPrefix + "toggles", true);
             _options.Motion = EditorPrefs.GetBool(PrefsPrefix + "motion", true);
@@ -107,6 +113,7 @@ namespace yuna0x0.Basis.Convert.UI
             EditorPrefs.SetBool(PrefsPrefix + "physics", _options.Physics);
             EditorPrefs.SetBool(PrefsPrefix + "colliders", _options.Colliders);
             EditorPrefs.SetBool(PrefsPrefix + "constraints", _options.Constraints);
+            EditorPrefs.SetBool(PrefsPrefix + "contacts", _options.Contacts);
             EditorPrefs.SetBool(PrefsPrefix + "descriptor", _options.Descriptor);
             EditorPrefs.SetBool(PrefsPrefix + "toggles", _options.Toggles);
             EditorPrefs.SetBool(PrefsPrefix + "motion", _options.Motion);
@@ -161,6 +168,7 @@ namespace yuna0x0.Basis.Convert.UI
                 DrawDiagnostics();
                 DrawRigs();
                 DrawConstraints();
+                DrawContacts();
                 DrawToggles();
                 DrawAuthoredMotions();
                 DrawTuning();
@@ -230,9 +238,11 @@ namespace yuna0x0.Basis.Convert.UI
             string summary = $"Found: {_plan.PhysBonesFound} PhysBones, "
                 + $"{_plan.DynamicBonesFound} Dynamic Bones, "
                 + $"{_plan.VrmChainsFound} VRM spring chains, {_plan.CollidersFound} colliders, "
-                + $"{_plan.ConstraintsFound} constraints.\n"
+                + $"{_plan.ConstraintsFound} constraints, {_plan.ContactsFound} contacts.\n"
                 + $"Writes: {_plan.SelectedRigCount} jiggle rigs, "
                 + $"{_plan.SelectedConstraintCount} Basis constraints, "
+                + $"{_plan.SelectedContactCount} Basis contacts, "
+                + $"{_plan.SelectedArmatureLinkCount} armature links, "
                 + $"{_plan.SelectedVixxyControlCount} Vixxy controls, "
                 + $"{_plan.SelectedAuthoredMotionCount} authored motions"
                 + (_plan.SelectedHeadChopCount > 0
@@ -246,7 +256,7 @@ namespace yuna0x0.Basis.Convert.UI
             if (_plan.Unresolved > 0)
             {
                 EditorGUILayout.HelpBox(
-                    $"{_plan.Unresolved} PhysBones have no resolvable root bone and are skipped.",
+                    $"Unresolved components: {_plan.Unresolved}",
                     MessageType.Warning);
             }
 
@@ -362,16 +372,21 @@ namespace yuna0x0.Basis.Convert.UI
                         "Basis constraints"),
                     _plan.Constraints.Count > 0);
 
+                _options.Contacts = Category("Contacts", _options.Contacts,
+                    Tally(_plan.SelectedContactCount, _plan.Contacts.Count,
+                        "Basis contacts"),
+                    _plan.Contacts.Count > 0);
+
                 _options.Descriptor = Category("Avatar descriptor", _options.Descriptor,
                     _plan.Descriptor != null
-                        ? "view position, visemes, blink"
+                        ? "view position, visemes, blink, visibility"
                         : "none found",
                     _plan.Descriptor != null);
 
                 _options.Toggles = Category("Menu toggles", _options.Toggles,
                     Tally(_plan.SelectedVixxyControlCount, _plan.VixxyControls.Count,
                         "Vixxy controls"),
-                    _plan.VixxyControls.Count > 0);
+                    _plan.CanWriteVixxy && _plan.VixxyControls.Count > 0);
 
                 _options.Motion = Category("Authored motion", _options.Motion,
                     Tally(_plan.SelectedAuthoredMotionCount, _plan.AuthoredMotions.Count,
@@ -491,6 +506,7 @@ namespace yuna0x0.Basis.Convert.UI
         {
             int rigs = 0;
             int constraints = 0;
+            int contacts = 0;
 
             foreach (PlannedJiggleRig rig in _plan.Rigs)
             {
@@ -508,6 +524,14 @@ namespace yuna0x0.Basis.Convert.UI
                 }
             }
 
+            foreach (PlannedContact contact in _plan.Contacts)
+            {
+                if (contact.Source == source)
+                {
+                    contacts++;
+                }
+            }
+
             List<string> parts = new List<string>();
             if (rigs > 0)
             {
@@ -517,6 +541,17 @@ namespace yuna0x0.Basis.Convert.UI
             if (constraints > 0)
             {
                 parts.Add($"{constraints} constraints");
+            }
+
+            if (contacts > 0)
+            {
+                parts.Add($"{contacts} contacts");
+            }
+
+            int links = _plan.ArmatureLinks.Count(link => link.Source == source);
+            if (links > 0)
+            {
+                parts.Add($"{links} armature links");
             }
 
             if (_plan.Descriptor != null && _plan.Descriptor.Source == source)
@@ -928,6 +963,50 @@ namespace yuna0x0.Basis.Convert.UI
             }
         }
 
+        private void DrawContacts()
+        {
+            if (!_advanced || _plan.Contacts.Count == 0)
+            {
+                return;
+            }
+
+            EditorGUILayout.Space();
+            _showContacts = EditorGUILayout.Foldout(_showContacts,
+                $"Contacts ({Tally(_plan.SelectedContactCount, _plan.Contacts.Count, "selected")})",
+                true);
+            if (!_showContacts)
+            {
+                return;
+            }
+
+            using (new EditorGUI.IndentLevelScope())
+            using (new EditorGUI.DisabledScope(!_options.Contacts))
+            {
+                DrawSelectAll(include =>
+                {
+                    foreach (PlannedContact contact in _plan.Contacts)
+                    {
+                        contact.Include = include;
+                    }
+                });
+
+                foreach (PlannedContact contact in _plan.Contacts)
+                {
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        contact.Include = EditorGUILayout.Toggle(contact.Include,
+                            GUILayout.Width(24f));
+
+                        if (GUILayout.Button(contact.Describe(), EditorStyles.linkLabel,
+                                GUILayout.MinWidth(120f)))
+                        {
+                            EditorGUIUtility.PingObject(contact.SourceHost);
+                        }
+                    }
+                }
+            }
+        }
+
         /// <summary>
         /// The animation that plays unprompted, one per row. Advanced only.
         /// <para>
@@ -1002,7 +1081,7 @@ namespace yuna0x0.Basis.Convert.UI
             }
 
             using (new EditorGUI.IndentLevelScope())
-            using (new EditorGUI.DisabledScope(!_options.Toggles))
+            using (new EditorGUI.DisabledScope(!_options.Toggles || !_plan.CanWriteVixxy))
             {
                 DrawSelectAll(include =>
                 {
@@ -1108,7 +1187,7 @@ namespace yuna0x0.Basis.Convert.UI
 
                 using (new EditorGUI.DisabledScope(_plan.TotalSelected == 0))
                 {
-                    if (GUILayout.Button($"Convert {_plan.TotalSelected} components"))
+                    if (GUILayout.Button($"Convert {_plan.TotalSelected} items"))
                     {
                         Convert();
                     }
@@ -1146,12 +1225,14 @@ namespace yuna0x0.Basis.Convert.UI
 
             bool trouble = _result.TotalSkipped > 0;
             string headline = trouble
-                ? $"Converted {_result.TotalWritten} components, skipped {_result.TotalSkipped}"
-                : $"Converted {_result.TotalWritten} components";
+                ? $"Converted {_result.TotalWritten} items, skipped {_result.TotalSkipped}"
+                : $"Converted {_result.TotalWritten} items";
 
             WrappedLabel(headline, HeadlineStyle(trouble));
             WrappedLabel(
                 $"{_result.RigsWritten} jiggle rigs, {_result.ConstraintsWritten} constraints, "
+                + $"{_result.ContactsWritten} contacts, "
+                + $"{_result.ArmatureLinksApplied} armature links, "
                 + $"{_result.VixxyControlsWritten} Vixxy controls, "
                 + $"{_result.AuthoredMotionsWritten} authored motions"
                 + (_result.HeadChopsWritten > 0 ? $", {_result.HeadChopsWritten} head chops" : "")
@@ -1247,7 +1328,7 @@ namespace yuna0x0.Basis.Convert.UI
 
                 _blocker = string.IsNullOrEmpty(model)
                     ? "Nothing convertible in this prefab. Read: VRChat PhysBones, colliders, "
-                      + "constraints, head chop, and the avatar descriptor with its menu and "
+                      + "contacts, constraints, head chop, and the avatar descriptor with its menu and "
                       + "animators; VRM spring bones, expressions and constraints; Dynamic Bone."
                     : $"Nothing found: this prefab was saved from {model} without unpacking, "
                       + "and that file is not read. Unpack Completely, save, and convert the "
@@ -1301,6 +1382,7 @@ namespace yuna0x0.Basis.Convert.UI
 
             int rigs = 0;
             int constraints = 0;
+            int contacts = 0;
             int controls = 0;
             int motions = 0;
 
@@ -1311,6 +1393,10 @@ namespace yuna0x0.Basis.Convert.UI
                     case JiggleRig _:
                         rigs++;
                         break;
+                    case BasisContactReceiver _:
+                    case BasisContactSender _:
+                        contacts++;
+                        break;
                     case BasisConstraintBase _:
                         constraints++;
                         break;
@@ -1318,17 +1404,20 @@ namespace yuna0x0.Basis.Convert.UI
                         motions++;
                         break;
 
+#if WATARI_HAS_COMMS
                     // A control and its menu item are two components making up one control, so
                     // the menu item is what is counted and the control goes with it.
                     case HVRVixxyMenuItem _:
                         controls++;
                         break;
+#endif
                 }
             }
 
             List<string> kinds = new List<string>();
             Describe(kinds, rigs, "jiggle rig");
             Describe(kinds, constraints, "Basis constraint");
+            Describe(kinds, contacts, "Basis contact");
             Describe(kinds, controls, "Vixxy control");
             Describe(kinds, motions, "authored motion");
 

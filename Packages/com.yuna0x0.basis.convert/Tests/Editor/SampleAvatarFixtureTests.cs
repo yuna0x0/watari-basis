@@ -47,6 +47,26 @@ namespace yuna0x0.Basis.Convert.Tests
             }
         }
 
+#if !WATARI_HAS_COMMS
+        [Test]
+        public void MissingCommsLeavesStandaloneMotionSelected()
+        {
+            AvatarConversionPlan plan = Plan();
+            Assert.That(plan.VixxyControls, Is.Not.Empty);
+            Assert.That(plan.SelectedVixxyControlCount, Is.Zero);
+#if WATARI_LAYERED_COMMS
+            Assert.That(plan.AllDiagnostics().HasCode("vixxy.unsupportedVersion"), Is.True);
+#else
+            Assert.That(plan.AllDiagnostics().HasCode("vixxy.packageMissing"), Is.True);
+#endif
+            Assert.That(plan.SelectedAuthoredMotionCount, Is.GreaterThan(0));
+            foreach (var motion in plan.SelectedAuthoredMotions())
+            {
+                Assert.That(motion.SwitchedBy, Is.Null);
+            }
+        }
+#endif
+
         private static AvatarConversionPlan Plan()
         {
             AvatarConversionPlan plan = AvatarConversionPlanner.Plan(FixturePath);
@@ -163,6 +183,7 @@ namespace yuna0x0.Basis.Convert.Tests
             }
         }
 
+#if WATARI_HAS_COMMS
         [Test]
         public void ASelectorIsWrittenWithItsChoices()
         {
@@ -188,6 +209,7 @@ namespace yuna0x0.Basis.Convert.Tests
             Assert.That(written.choices[2].value, Is.EqualTo(2f),
                 "A choice carries the parameter value that selects it.");
         }
+#endif
 
         [Test]
         public void ARadialsLabelsAreNotReadAsMoreParameters()
@@ -233,6 +255,7 @@ namespace yuna0x0.Basis.Convert.Tests
                 "Vixxy shows a continuous control as a slider and interpolates between choices.");
         }
 
+#if WATARI_HAS_COMMS
         [Test]
         public void APuppetsMenuItemIsWrittenAsASlider()
         {
@@ -258,6 +281,7 @@ namespace yuna0x0.Basis.Convert.Tests
 
             Assert.That(foundSlider, Is.True, "The puppet's menu item is shown as a slider.");
         }
+#endif
 
         /// <summary>The movement labelled this, on whichever component carries it.</summary>
         private static BasisAuthoredMotion.Movement MovementNamed(GameObject root, string label)
@@ -324,6 +348,7 @@ namespace yuna0x0.Basis.Convert.Tests
             Assert.That(plan.AllDiagnostics().HasCode("motion.switched"), Is.True);
         }
 
+#if WATARI_HAS_COMMS
         [Test]
         public void AControlSwitchesTheMotionComponentItself()
         {
@@ -368,6 +393,7 @@ namespace yuna0x0.Basis.Convert.Tests
             // playing on an avatar nobody has touched yet.
             Assert.That(switched.enabled, Is.False);
         }
+#endif
 
         [Test]
         public void AControlStartsWhereTheAvatarDeclaresItsParameterDefaults()
@@ -421,8 +447,8 @@ namespace yuna0x0.Basis.Convert.Tests
 
             ConversionResult result = AvatarConverter.Apply(plan, _instance);
 
-            Assert.That(result.AuthoredMotionsWritten, Is.EqualTo(plan.AuthoredMotions.Count));
-            Assert.That(result.MotionAssets.Count, Is.EqualTo(plan.AuthoredMotions.Count));
+            Assert.That(result.AuthoredMotionsWritten, Is.EqualTo(plan.SelectedAuthoredMotionCount));
+            Assert.That(result.MotionAssets.Count, Is.EqualTo(plan.SelectedAuthoredMotionCount));
 
             BasisAuthoredMotion.Movement movement = MovementNamed(_instance, "TailIdle");
             Assert.That(movement, Is.Not.Null, "The ambient layer's own component.");
@@ -445,6 +471,7 @@ namespace yuna0x0.Basis.Convert.Tests
                 "The sampled rotation changes over the clip.");
         }
 
+#if WATARI_HAS_COMMS
         [Test]
         public void ConvertingTwiceReplacesTheControlsRatherThanStackingThem()
         {
@@ -468,7 +495,9 @@ namespace yuna0x0.Basis.Convert.Tests
             Assert.That(_instance.GetComponents<HVR.Vixxy.HVRVixxyMenuItem>().Length,
                 Is.EqualTo(first), "One menu item per control, not two.");
         }
+#endif
 
+#if WATARI_HAS_COMMS
         [Test]
         public void AControlSomebodyElseAddedIsLeftAlone()
         {
@@ -496,6 +525,7 @@ namespace yuna0x0.Basis.Convert.Tests
             Assert.That(replaceable, Has.No.Member(mine));
             Assert.That(replaceable, Has.No.Member(item));
         }
+#endif
 
         [Test]
         public void ConvertingTwiceWritesOneMotionClip()
@@ -513,11 +543,11 @@ namespace yuna0x0.Basis.Convert.Tests
 
             Assert.That(second.MotionAssets, Is.EqualTo(first.MotionAssets));
             Assert.That(_instance.GetComponents<BasisAuthoredMotion>().Length,
-                Is.EqualTo(plan.AuthoredMotions.Count),
+                Is.EqualTo(plan.SelectedAuthoredMotionCount),
                 "Removing what a re-convert replaces takes the previous motions with it.");
 
             string[] assets = AssetDatabase.FindAssets("t:BasisMotionClip", new[] {MotionFolder});
-            Assert.That(assets.Length, Is.EqualTo(plan.AuthoredMotions.Count),
+            Assert.That(assets.Length, Is.EqualTo(plan.SelectedAuthoredMotionCount),
                 "One clip per motion, written over rather than beside on the second run.");
         }
 

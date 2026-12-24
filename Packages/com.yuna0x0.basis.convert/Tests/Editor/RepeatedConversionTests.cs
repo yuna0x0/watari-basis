@@ -63,7 +63,7 @@ namespace yuna0x0.Basis.Convert.Tests
             // root; everything else is one.
             List<Component> replaceable = AvatarConverter.FindReplaceable(plan, instance);
             Assert.That(replaceable.Count,
-                Is.EqualTo(result.RigsWritten + result.ConstraintsWritten
+                Is.EqualTo(result.RigsWritten + result.ConstraintsWritten + result.ContactsWritten
                     + result.VixxyControlsWritten * 2 + result.AuthoredMotionsWritten),
                 "Everything written should be found again by the scoped lookup.");
         }

@@ -163,6 +163,13 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 DefaultValue = data.Slider ? data.DefaultSliderValue : (data.DefaultOn ? 1f : 0f),
             };
 
+            if (data.Slider && data.SliderBitWidthOverride != 0)
+            {
+                result.Diagnostics.Add(new ConversionDiagnostic(DiagnosticSeverity.Dropped,
+                    "vrcfury.slider.bitWidth",
+                    $"'{menuName}' uses Vixxy networking. Its slider bit width override was dropped."));
+            }
+
             ClipEffects on = new ClipEffects();
             ClipEffects off = new ClipEffects();
 
@@ -482,8 +489,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
             {
                 result.Diagnostics.Add(new ConversionDiagnostic(DiagnosticSeverity.Dropped,
                     "vrcfury.fullController.faceTracking",
-                    "A VRCFury Full Controller's face tracking meshes and blendshape sets were not "
-                    + "converted. Basis matches face tracking to blendshapes by name."));
+                    "Full Controller face tracking settings, including eye bone overrides, were dropped."));
             }
 
             // Menus and parameters, the way the base avatar's are read.

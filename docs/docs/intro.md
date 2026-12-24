@@ -4,37 +4,31 @@ sidebar_position: 1
 
 # Watari
 
-Watari brings an avatar you already own into [Basis](https://basisvr.org/), with its physics,
-constraints, menus and motion intact.
+Watari converts avatars, clothing and accessories in the Unity Editor for
+[Basis](https://basisvr.org/). Select an avatar in the scene to preview what will change,
+choose the components to convert and review any settings that need manual work.
 
-You import the avatar into a Basis project, pick it in the scene, and convert:
+## Start with the original avatar
 
-- **VRChat PhysBones, VRM spring bones and legacy Dynamic Bone** become Basis jiggle physics
-- **VRChat and VRM constraints** become their Basis equivalents
-- **The avatar descriptor and head chop** become `BasisAvatar` and `BasisHeadChop` components
-- **Menu toggles, selectors, radial puppets and VRM expressions** become HVR Vixxy controls
-- **Animation that plays on its own** becomes authored motion, baked to a clip
+[Install Watari](installation.md) in a compatible Basis project, then
+[convert a scene instance](converting-an-avatar.md). Keep the source prefab and any missing
+scripts until the scan is complete. Save the scene first if you added components there.
 
-An avatar carrying none of those still gets its humanoid rig checked against what Basis's IK
-needs.
+## What do you want to keep?
 
-Clothing and accessories convert along with the avatar they are worn on.
+| Feature | Conversion guide |
+| --- | --- |
+| Hair, clothing and accessories | [Physics](what-converts/physics.md), [constraints](what-converts/constraints.md), [contacts](what-converts/contacts.md) |
+| Eye height, speech and first-person visibility | [Avatar descriptor](what-converts/avatar-descriptor.md), [VRM](what-converts/vrm.md) |
+| Outfits and expressions | [Menu controls](what-converts/menu-toggles.md), [Modular Avatar](what-converts/modular-avatar.md), [VRCFury](what-converts/vrcfury.md) |
+| Rotation animation | [Authored motion](what-converts/authored-motion.md) |
+| Humanoid tracking | [Rig check](what-converts/rig-check.md) |
 
-Conversion is not lossless. Roughly a third of what a VRChat avatar carries has no Basis
-equivalent, and every source loses something, so anything approximated or dropped is listed with
-a reason before anything is written.
+## Before writing changes
 
-## What you need
+Use [conversion options](conversion-options.md) to select a category, prefab or individual item.
+Check [the report](reading-the-report.md) for dropped settings and approximations. For example,
+a contact can detect touch even when the animator action it triggered cannot be rebuilt.
 
-- A Basis project, opened in the Unity version Basis targets.
-- Your avatar imported into it, still linked to its prefab.
-
-The VRChat SDK is not needed and should not be installed. Its components arrive as missing
-scripts in a Basis project, which is what this reads.
-
-## What to read next
-
-- [Installing](installation.md)
-- [Converting an avatar](converting-an-avatar.md)
-- [What converts](what-converts/physics.md), source by source
-- [Limitations](limitations.md), before you rely on the result
+[Versions checked](versions.md) lists the tested packages. [Limitations](limitations.md) covers
+what still needs work in the target project.

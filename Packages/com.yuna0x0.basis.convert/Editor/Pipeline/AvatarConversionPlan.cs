@@ -6,6 +6,17 @@ using yuna0x0.Basis.Convert.Writers;
 
 namespace yuna0x0.Basis.Convert.Pipeline
 {
+    public sealed class PlannedContact
+    {
+        public ContactPlan Plan;
+        public Transform SourceHost;
+        public ConversionSource Source;
+        public bool Include = true;
+
+        public string Describe() =>
+            $"{(SourceHost != null ? SourceHost.name : "unresolved")} ({(Plan.Receiver ? "receiver" : "sender")}, {string.Join(", ", Plan.Tags)})";
+    }
+
     /// <summary>One rig the conversion intends to produce, and where it will go.</summary>
     public sealed class PlannedJiggleRig
     {
@@ -211,7 +222,6 @@ namespace yuna0x0.Basis.Convert.Pipeline
         /// <summary>Finds the hierarchy transform for a transform of any source's asset.</summary>
         public HierarchyLocator Locator;
 
-        /// <summary>
         /// <summary>Every scanned file's documents by the file's guid, for variant overrides.</summary>
         internal Dictionary<string, Dictionary<long, UnityYamlDocument>> DocumentsByGuid =
             new Dictionary<string, Dictionary<long, UnityYamlDocument>>();
@@ -309,6 +319,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
         /// </summary>
         public List<PlannedJiggleCollider> Colliders = new List<PlannedJiggleCollider>();
 
+        public List<PlannedContact> Contacts = new List<PlannedContact>();
         public List<PlannedConstraint> Constraints = new List<PlannedConstraint>();
 
         /// <summary>Written with the descriptor: both describe the avatar rather than its parts.</summary>
@@ -345,10 +356,13 @@ namespace yuna0x0.Basis.Convert.Pipeline
         /// <summary>What the VRCFury pass found across every prefab, for the report.</summary>
         public VrcFuryReadResult VrcFury = new VrcFuryReadResult();
 
-        /// <summary>Menu toggles that can be rebuilt as Vixxy controls, with their targets.</summary>
-        public List<PlannedVixxyControl> VixxyControls = new List<PlannedVixxyControl>();
+#if WATARI_HAS_COMMS
+        public bool CanWriteVixxy => true;
+#else
+        public bool CanWriteVixxy => false;
+#endif
 
-        /// <summary>
+        public List<PlannedVixxyControl> VixxyControls = new List<PlannedVixxyControl>();
 
         /// <summary>
         /// Animation that plays unprompted, rebuilt as authored motion. Basis has no animator
@@ -365,6 +379,8 @@ namespace yuna0x0.Basis.Convert.Pipeline
         /// every other category.
         /// </summary>
         public List<ConversionDiagnostic> ToggleDiagnostics = new List<ConversionDiagnostic>();
+
+        public List<ConversionDiagnostic> ContactDiagnostics = new List<ConversionDiagnostic>();
 
         /// <summary>Diagnostics about authored motion, gated the same way.</summary>
         public List<ConversionDiagnostic> MotionDiagnostics = new List<ConversionDiagnostic>();
@@ -431,11 +447,14 @@ namespace yuna0x0.Basis.Convert.Pipeline
         /// </summary>
         public List<VrmExpressionData> VrmExpressions = new List<VrmExpressionData>();
 
-        /// <summary>VRM 1.0 node constraints found. Not converted yet.</summary>
+        /// <summary>VRM 1.0 node constraints found.</summary>
         public int VrmConstraintsFound;
 
         /// <summary>What a VRM avatar says about its eyes and its first person view.</summary>
         public VrmAvatarSettingsData VrmSettings;
+
+        public List<(ConversionSource Source, Renderer Renderer, bool Only)> Visibility =
+            new List<(ConversionSource, Renderer, bool)>();
 
         /// <summary>
         /// The bone a VRM 0.x avatar measures its eye offset from, when it named one. Usually the
@@ -466,13 +485,14 @@ namespace yuna0x0.Basis.Convert.Pipeline
 
         /// <summary>Everything the plan holds, whatever the options are set to.</summary>
         public int TotalPlanned =>
-            Rigs.Count + Constraints.Count + VixxyControls.Count + AuthoredMotions.Count
+            Rigs.Count + Contacts.Count + Constraints.Count + VixxyControls.Count + AuthoredMotions.Count
+            + ArmatureLinks.Count
             + HeadChops.Count + (Descriptor != null ? 1 : 0);
 
         /// <summary>What a conversion would write, with the current options applied.</summary>
         public int TotalSelected =>
-            SelectedRigCount + SelectedConstraintCount + SelectedVixxyControlCount
-            + SelectedAuthoredMotionCount + SelectedHeadChopCount + (DescriptorSelected ? 1 : 0);
+            SelectedRigCount + SelectedContactCount + SelectedConstraintCount + SelectedVixxyControlCount
+            + SelectedArmatureLinkCount + SelectedAuthoredMotionCount + SelectedHeadChopCount + (DescriptorSelected ? 1 : 0);
 
         /// <summary>Head chops go with the descriptor: both describe the avatar, not its parts.</summary>
         public IEnumerable<PlannedHeadChop> SelectedHeadChops()
@@ -518,9 +538,25 @@ namespace yuna0x0.Basis.Convert.Pipeline
 
             foreach (PlannedArmatureLink link in ArmatureLinks)
             {
-                if (link.Include)
+                if (link.Include && IsIncluded(link.Source) && IsIncluded(link.AvatarSource))
                 {
                     yield return link;
+                }
+            }
+        }
+
+        public IEnumerable<PlannedContact> SelectedContacts()
+        {
+            if (!Options.Contacts)
+            {
+                yield break;
+            }
+
+            foreach (PlannedContact contact in Contacts)
+            {
+                if (contact.Include && IsIncluded(contact.Source))
+                {
+                    yield return contact;
                 }
             }
         }
@@ -540,9 +576,10 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 }
             }
         }
+
         public IEnumerable<PlannedVixxyControl> SelectedVixxyControls()
         {
-            if (!Options.Toggles)
+            if (!CanWriteVixxy || !Options.Toggles)
             {
                 yield break;
             }
@@ -575,7 +612,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
 
         /// <summary>Whether a conversion with these options would write this control.</summary>
         public bool IsSelected(PlannedVixxyControl control) =>
-            Options.Toggles && control != null && control.Include && IsIncluded(control.Source);
+            CanWriteVixxy && Options.Toggles && control != null && control.Include && IsIncluded(control.Source);
 
         public bool DescriptorSelected =>
             Options.Descriptor && Descriptor != null && Descriptor.Include
@@ -588,6 +625,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
         public static bool IsIncluded(ConversionSource source) => source == null || source.Include;
 
         public int SelectedRigCount => Tally(SelectedRigs());
+        public int SelectedContactCount => Tally(SelectedContacts());
         public int SelectedConstraintCount => Tally(SelectedConstraints());
         public int SelectedArmatureLinkCount => Tally(SelectedArmatureLinks());
         public int SelectedVixxyControlCount => Tally(SelectedVixxyControls());
@@ -619,6 +657,14 @@ namespace yuna0x0.Basis.Convert.Pipeline
             foreach (ConversionDiagnostic diagnostic in Diagnostics)
             {
                 yield return diagnostic;
+            }
+
+            if (!selectedOnly || Options.Contacts)
+            {
+                foreach (ConversionDiagnostic diagnostic in ContactDiagnostics)
+                {
+                    yield return diagnostic;
+                }
             }
 
             if (!selectedOnly || Options.Toggles)
@@ -658,6 +704,15 @@ namespace yuna0x0.Basis.Convert.Pipeline
                     {
                         yield return diagnostic;
                     }
+                }
+            }
+
+            foreach (PlannedContact contact in
+                     selectedOnly ? SelectedContacts() : Contacts)
+            {
+                foreach (ConversionDiagnostic diagnostic in contact.Plan.Diagnostics)
+                {
+                    yield return diagnostic;
                 }
             }
 

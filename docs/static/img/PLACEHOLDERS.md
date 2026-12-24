@@ -1,7 +1,7 @@
 # Images this site expects
 
-Each entry is referenced from a page as an `IMAGE PLACEHOLDER` comment. Save the file here under
-the name given, then replace the comment in that page with the markdown the comment quotes.
+Suggested screenshots for the installation and conversion guides. Save each image here
+and add its Markdown link to the corresponding page.
 
 | File | Page | What it should show |
 |---|---|---|
