@@ -584,7 +584,7 @@ namespace yuna0x0.Basis.Convert.UI
         /// line whatever the style, so a long value is clipped rather than wrapped;
         /// `GUILayout.Label` sizes to the text at the width it is given.
         /// </summary>
-        private static void WrappedField(string label, string value, bool boldValue = false)
+        private void WrappedField(string label, string value, bool boldValue = false)
         {
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -598,7 +598,7 @@ namespace yuna0x0.Basis.Convert.UI
         /// whatever the style, so anything longer than the window is cut off; `GUILayout.Label`
         /// sizes to the text but ignores the indent level, so the indent is drawn as a space.
         /// </summary>
-        private static void WrappedLabel(string text, GUIStyle style = null)
+        private void WrappedLabel(string text, GUIStyle style = null)
         {
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -611,7 +611,7 @@ namespace yuna0x0.Basis.Convert.UI
             }
         }
 
-        private static readonly Dictionary<GUIStyle, GUIStyle> WrappingStyles =
+        private readonly Dictionary<GUIStyle, GUIStyle> _wrappingStyles =
             new Dictionary<GUIStyle, GUIStyle>();
 
         /// <summary>
@@ -619,7 +619,7 @@ namespace yuna0x0.Basis.Convert.UI
         /// of those is cut at the window edge whatever the helper around it is called, so the
         /// helper never trusts the style it is given.
         /// </summary>
-        private static GUIStyle Wrapping(GUIStyle style)
+        private GUIStyle Wrapping(GUIStyle style)
         {
             if (style == null)
             {
@@ -631,19 +631,19 @@ namespace yuna0x0.Basis.Convert.UI
                 return style;
             }
 
-            if (!WrappingStyles.TryGetValue(style, out GUIStyle wrapped))
+            if (!_wrappingStyles.TryGetValue(style, out GUIStyle wrapped))
             {
                 wrapped = new GUIStyle(style) { wordWrap = true };
-                WrappingStyles[style] = wrapped;
+                _wrappingStyles[style] = wrapped;
             }
 
             return wrapped;
         }
 
-        private static GUIStyle _boldWrapped;
+        [System.NonSerialized] private GUIStyle _boldWrapped;
 
         /// <summary>Built on first use: a GUIStyle cannot be made before the GUI is running.</summary>
-        private static GUIStyle BoldWrapped =>
+        private GUIStyle BoldWrapped =>
             _boldWrapped ??= new GUIStyle(EditorStyles.wordWrappedLabel)
             {
                 fontStyle = FontStyle.Bold,

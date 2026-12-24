@@ -20,6 +20,7 @@ namespace yuna0x0.Basis.Convert.Sources
     /// </summary>
     public static class VrchatBuiltInParameters
     {
+        [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
         private static readonly HashSet<string> Names = new HashSet<string>
         {
             "IsLocal",

@@ -27,6 +27,7 @@ namespace yuna0x0.Basis.Convert.Tests
         private const string Folder =
             "Packages/com.yuna0x0.basis.convert/Tests/Editor/Fixtures/SampleVrmAvatar";
 
+        [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
         private static readonly (string Prefab, string Avatar)[] Fixtures =
         {
             ("SampleVrm10Avatar", "SampleVrm10Humanoid"),

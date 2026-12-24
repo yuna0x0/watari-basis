@@ -219,6 +219,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
         /// components (joints, colliders, constraints, expressions) stay: they hold no behaviour
         /// without the driver, a later conversion reads them, and Basis strips them at build.
         /// </summary>
+        [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
         private static readonly HashSet<string> VrmRuntimeTypeNames = new HashSet<string>
         {
             "Vrm10Instance",

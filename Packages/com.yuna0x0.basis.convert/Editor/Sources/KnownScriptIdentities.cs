@@ -161,6 +161,7 @@ namespace yuna0x0.Basis.Convert.Sources
         public const string GuidVrcCoreEditorAssembly = "4ecd63eff847044b68db9453ce219299";
         public const string GuidVrcContactAssembly = "80f1b8067b0760e4bb45023bc2e9de66";
 
+        [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
         private static readonly Dictionary<(string Guid, long FileId), SourceComponentKind> Table =
             new Dictionary<(string, long), SourceComponentKind>
             {

@@ -22,6 +22,7 @@ namespace yuna0x0.Basis.Convert.Mapping
         /// `Ee` and `Oh` as preset fields, VRM 0.x writes `A`, `I`, `U`, `E` and `O` as clip
         /// names.
         /// </summary>
+        [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
         private static readonly Dictionary<string, int> Slots =
             new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
             {

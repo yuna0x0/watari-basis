@@ -551,6 +551,7 @@ namespace yuna0x0.Basis.Convert.Sources
         private const float Vrm10WeightToUnity = 100f;
 
         /// <summary>The presets of VRM 1.0, as the fields the object asset names them by.</summary>
+        [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
         private static readonly (string Field, VrmExpressionRole Role)[] Vrm10Presets =
         {
             ("Happy", VrmExpressionRole.Emotion),

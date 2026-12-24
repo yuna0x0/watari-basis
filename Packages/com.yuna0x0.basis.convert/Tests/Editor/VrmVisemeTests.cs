@@ -26,6 +26,7 @@ namespace yuna0x0.Basis.Convert.Tests
         /// missing on purpose: the fixture's own `Oh` moves two shapes at once, which a viseme
         /// slot cannot hold.
         /// </summary>
+        [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
         private static readonly (int Slot, string Shape)[] Vowels =
         {
             (10, "MouthA"),
