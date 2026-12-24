@@ -6,24 +6,28 @@ Notable changes to this package. The format follows
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-24
+
+### Compatibility
+
+- Requires Unity 6000.7 and a Basis SDK with contacts and first-person renderer settings.
+- Use Unity 6000.7.0f1 with [Basis 881ebff4e](https://github.com/BasisVR/Basis/commit/881ebff4e6ddb95edae52f385614495bc68060a5). Unity 6000.7.1f1 requires an update to the embedded URP.
+- HVR Basis Comms is optional. Vixxy controls and switched motions require Comms 0.x.
+- Checked VRChat SDK 3.10.7, UniVRM 0.131.5, Modular Avatar 1.20.1, NDMF 1.15.4 and VRCFury 1.1564.0.
+
 ### Added
 
-- VRChat sphere and capsule contact senders and receivers convert to Basis contacts.
+- VRChat contact senders and receivers convert to Basis spheres and capsules. Boxes are skipped (`contact.shape`).
 - VRM 0.x and 1.0 first-person renderer settings carry over to the Basis Avatar.
 - The report flags missing Modular Avatar build support, Reactive Move and Native Facial Tracking.
-- VRCFury slider bit width and Full Controller face tracking overrides are reported.
-
-### Changed
-
-- Requires Unity 6000.7 and a Basis SDK with contact and first-person renderer support.
-- HVR Basis Comms is optional. Controls and switched motions require a compatible 0.x package.
-- Checked VRChat SDK 3.10.7, UniVRM 0.131.5, Modular Avatar 1.20.1, NDMF 1.15.4 and VRCFury 1.1564.0.
+- The report flags VRCFury slider bit width and Full Controller face tracking overrides.
 
 ### Fixed
 
-- Converting a humanoid without a descriptor now adds the Basis Avatar to the scene instance and leaves the source prefab unchanged.
-- Armature links count toward the selection and respect deselected clothing prefabs.
+- Converting a humanoid without a descriptor adds the Basis Avatar to the scene instance and leaves the source prefab unchanged.
+- VRCFury Armature Links count toward the selection and respect deselected clothing prefabs.
 - Missing HVR support no longer counts as a manual exclusion in the report.
+- The OpenUPM package excludes editor tests and their fixtures.
 
 ## [0.13.2] - 2026-11-06
 
@@ -501,7 +505,8 @@ First release.
 - Two physics settings are fits rather than conversions, exposed as adjustable weights.
 - Component data is read from prefab files, so the avatar must still be linked to its prefab.
 
-[Unreleased]: https://github.com/yuna0x0/watari-basis/compare/v0.13.2...HEAD
+[Unreleased]: https://github.com/yuna0x0/watari-basis/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/yuna0x0/watari-basis/releases/tag/v0.14.0
 [0.13.2]: https://github.com/yuna0x0/watari-basis/releases/tag/v0.13.2
 [0.13.1]: https://github.com/yuna0x0/watari-basis/releases/tag/v0.13.1
 [0.13.0]: https://github.com/yuna0x0/watari-basis/releases/tag/v0.13.0
