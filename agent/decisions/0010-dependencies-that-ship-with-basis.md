@@ -1,6 +1,6 @@
 # 0010: Dependencies are declared to VPM, referenced directly, and not gated
 
-**Status:** accepted, 2026-08-30
+**Status:** accepted, 2026-08-30. [0019](0019-optional-comms.md) supersedes the HVR dependency, 2026-12-24.
 
 ## Decision
 

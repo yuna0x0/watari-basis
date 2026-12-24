@@ -23,6 +23,11 @@ So the identity key is the `(guid, fileID)` pair, not the guid alone.
 58e2f01a24261a14cb82e6d3399e8b16 : 1116338486    VRCPositionConstraint
 58e2f01a24261a14cb82e6d3399e8b16 : 1788371120    VRCRotationConstraint
 58e2f01a24261a14cb82e6d3399e8b16 : -926596935    VRCAimConstraint
+58e2f01a24261a14cb82e6d3399e8b16 : 575728033     VRCParentConstraint
+58e2f01a24261a14cb82e6d3399e8b16 : 41250163      VRCScaleConstraint
+58e2f01a24261a14cb82e6d3399e8b16 : -372946275    VRCLookAtConstraint
+80f1b8067b0760e4bb45023bc2e9de66 : -1450912254   VRCContactReceiver
+80f1b8067b0760e4bb45023bc2e9de66 : -802764141    VRCContactSender
 67cc4cb7839cd3741b63733d5adf0442 : 542108242     VRCAvatarDescriptor
 67cc4cb7839cd3741b63733d5adf0442 : -340790334    VRCExpressionsMenu
 67cc4cb7839cd3741b63733d5adf0442 : -1506855854   VRCExpressionParameters
@@ -33,9 +38,13 @@ baedd976e12657241bf7ff2d1c685342 : 11500000      DynamicBoneCollider
 4e535bdf3689369408cc4d078260ef6a : 11500000      DynamicBonePlaneCollider
 ```
 
-`VRCParentConstraint`, `VRCScaleConstraint` and `VRCLookAtConstraint` fileIDs are still unknown,
-because the reference avatars do not use them. Recover them by extracting
-`VRC.SDK3.Dynamics.Constraint.dll` from a VCC package zip and running `ilspycmd`.
+Checked against SDK 3.10.7. Contact shape 0 is a sphere, 1 a capsule, 2 a box.
+Receiver modes 0, 1, 2 are Constant, OnEnter, Proximity. Basis reverses the last two.
+Map by name. Content masks use bit 0 for avatars and bit 1 for worlds.
+
+Both ends of a contact need the same [body tag mapping](https://creators.vrchat.com/common-components/contacts/built-in-contact-tags/).
+Basis matches tags without regard to case and uses an empty receiver list as a wildcard.
+Keep specific finger tags distinct and never emit an empty list.
 
 Guids are stable in practice but are not a contract, which is why the reader **reports**
 unrecognised identities rather than skipping them.

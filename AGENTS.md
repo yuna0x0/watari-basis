@@ -8,8 +8,9 @@ Editor tooling for bringing avatars and the content worn on them into Basis. It 
 Basis project as a UPM package.
 
 Working today: VRChat PhysBones and colliders, VRM spring bones in both formats, legacy Dynamic
-Bone, all six VRChat constraint types, the avatar descriptor and head chop, menu toggles,
-selectors and radial puppets rebuilt as HVR Vixxy controls, VRCFury toggles and full controllers
+Bone, sphere and capsule contacts, all six VRChat constraint types, the avatar descriptor,
+VRM first-person visibility, head chop, menu toggles,
+selectors and radial puppets rebuilt as Vixxy controls with HVR Basis Comms, VRCFury toggles and full controllers
 read from the original avatar, animation that plays on its own
 rebuilt as authored motion, and a check of the humanoid rig against what Basis's IK needs. A
 conversion can be narrowed to some of those, or to individual items, from the window.
@@ -94,8 +95,8 @@ Check `decisions/` before arguing for an approach; it may already have been cons
 Notes go to `main` even when the work is on a branch; see Branches in `agent/README.md`.
 
 Research notes record what was true when written. Verify anything that names a file, field or
-flag before relying on it. Basis develops on a `developer` branch, all of its packages are
-version `0.0.1`, and several fields this package touches are private or internal and reached
+flag before relying on it. Basis develops on a `developer` branch. Its SDK stays at
+version `0.0.1` across revisions, and several fields this package touches are private or internal and reached
 through `SerializedObject`.
 
 ## Environment
