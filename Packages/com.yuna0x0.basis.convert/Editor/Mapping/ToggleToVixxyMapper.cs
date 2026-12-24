@@ -2,17 +2,12 @@ using System.Collections.Generic;
 using UnityEngine;
 using yuna0x0.Basis.Convert.Model;
 using yuna0x0.Basis.Convert.Pipeline;
+using yuna0x0.Basis.Convert.Sources;
 
 namespace yuna0x0.Basis.Convert.Mapping
 {
     /// <summary>
     /// Turns a resolved menu toggle into a Vixxy control, where it can be turned into one at all.
-    /// <para>
-    /// Object switching, blendshapes and material properties are rebuilt. A toggle that does
-    /// anything else is left alone rather than half converted: emitting part of it and silently
-    /// dropping the rest would produce a control that looks right and does some of the job,
-    /// which is worse than not making it.
-    /// </para>
     /// </summary>
     public static class ToggleToVixxyMapper
     {
@@ -41,7 +36,7 @@ namespace yuna0x0.Basis.Convert.Mapping
                 {
                     plan.Diagnostics.Add(DiagnosticSeverity.Dropped, "vixxy.notSimple",
                         $"'{toggle.MenuName}' animates over time or drives something a Vixxy "
-                        + "control cannot hold, such as a transform. Rebuild it by hand.");
+                        + "control cannot hold. Rebuild it by hand.");
                     return plan;
                 }
             }
@@ -93,6 +88,7 @@ namespace yuna0x0.Basis.Convert.Mapping
                 plan.Activations.Add(activation);
             }
 
+            MapTransforms(toggle, plan);
             MapComponentSwitches(toggle, plan);
             MapBlendShapes(toggle, plan);
             MapMaterialProperties(toggle, plan);
@@ -114,7 +110,7 @@ namespace yuna0x0.Basis.Convert.Mapping
                     + "them does not.");
             }
 
-            if (plan.Activations.Count == 0 && plan.Subjects.Count == 0
+            if (plan.Activations.Count == 0 && plan.Subjects.Count == 0 && plan.Transforms.Count == 0
                 && plan.Motions.Count == 0 && plan.Diagnostics.Count == 0)
             {
                 plan.Diagnostics.Add(DiagnosticSeverity.Dropped, "vixxy.nothingToSwitch",
@@ -125,47 +121,123 @@ namespace yuna0x0.Basis.Convert.Mapping
             return plan;
         }
 
-        /// <summary>
-        /// A clip that enables or disables a component becomes an activation on that component:
-        /// a renderer directly, a script through the jiggle rig written for the PhysBone there,
-        /// which the planner resolves. As with objects, a choice that says nothing leaves the
-        /// component as authored.
-        /// </summary>
+        private static void MapTransforms(ResolvedToggle toggle, VixxyControlPlan plan)
+        {
+            var properties = new Dictionary<(string, string), VixxyTransformPlan>();
+            int count = toggle.Choices.Count;
+            for (int i = 0; i < count; i++)
+            {
+                foreach (TransformEffect effect in toggle.Choices[i].Effects.Transforms)
+                {
+                    string name = effect.Channel switch
+                    {
+                        TransformChannel.Scale => "localScale",
+                        TransformChannel.Position => "localPosition",
+                        _ => "localRotation",
+                    };
+                    var key = (effect.Path, name);
+                    if (!properties.TryGetValue(key, out VixxyTransformPlan property))
+                    {
+                        property = new VixxyTransformPlan
+                        {
+                            Path = effect.Path, Property = name,
+                            Choices = new Vector3[count], Channels = new List<TransformEffect>[count],
+                        };
+                        properties.Add(key, property);
+                        plan.Transforms.Add(property);
+                    }
+
+                    property.Channels[i] ??= new List<TransformEffect>();
+                    property.Channels[i].Add(effect);
+                }
+            }
+        }
+
+        internal static bool FillTransform(VixxyTransformPlan property, Vector3 position,
+            Vector3 scale, Quaternion rotation)
+        {
+            for (int choice = 0; choice < property.Choices.Length; choice++)
+            {
+                List<TransformEffect> channels = property.Channels[choice];
+                Vector3 rest = property.Property == "localScale" ? scale
+                    : property.Property == "localPosition" ? position : rotation.eulerAngles;
+                if (channels == null)
+                {
+                    property.Choices[choice] = rest;
+                    continue;
+                }
+
+                bool quaternion = channels[0].Channel == TransformChannel.Quaternion;
+                Vector4 value = quaternion
+                    ? new Vector4(rotation.x, rotation.y, rotation.z, rotation.w) : (Vector4)rest;
+                foreach (TransformEffect channel in channels)
+                {
+                    if (channel.Channel != channels[0].Channel)
+                    {
+                        return false;
+                    }
+
+                    value[channel.Axis] = channel.Multiply ? rest[channel.Axis] * channel.Value : channel.Value;
+                }
+
+                if (!float.IsFinite(value.sqrMagnitude) || (quaternion && value.sqrMagnitude < 1e-10f))
+                {
+                    return false;
+                }
+
+                property.Choices[choice] = quaternion
+                    ? new Quaternion(value.x, value.y, value.z, value.w).normalized.eulerAngles
+                    : (Vector3)value;
+            }
+
+            return true;
+        }
+
+        private static VixxyActivationTarget SwitchTarget(System.Type type)
+        {
+            if (type == typeof(MeshRenderer) || type == typeof(SkinnedMeshRenderer)
+                || type == typeof(TrailRenderer) || type == typeof(ParticleSystemRenderer))
+            {
+                return VixxyActivationTarget.Renderer;
+            }
+
+            if (type == typeof(BoxCollider) || type == typeof(CapsuleCollider) || type == typeof(MeshCollider)
+                || type == typeof(SphereCollider) || type == typeof(Cloth))
+            {
+                return VixxyActivationTarget.Native;
+            }
+
+            return VixxyActivationTarget.Component;
+        }
+
         private static void MapComponentSwitches(ResolvedToggle toggle, VixxyControlPlan plan)
         {
             int count = toggle.Choices.Count;
-            Dictionary<(string, bool), bool>[] states = new Dictionary<(string, bool), bool>[count];
-            HashSet<(string, bool)> keys = new HashSet<(string, bool)>();
-
+            var switches = new Dictionary<(string, string, System.Type, SourceComponentKind), VixxyActivationPlan>();
             for (int choice = 0; choice < count; choice++)
             {
-                states[choice] = new Dictionary<(string, bool), bool>();
-                foreach (Sources.ComponentEnableEffect effect in toggle.Choices[choice].Effects.ComponentEnables)
+                foreach (ComponentEnableEffect effect in toggle.Choices[choice].Effects.ComponentEnables)
                 {
-                    bool renderer = effect.TypeName.EndsWith("Renderer");
-                    states[choice][(effect.Path, renderer)] = effect.Enabled;
+                    var key = (effect.Path, effect.TypeName, effect.BindingType, effect.Script);
+                    if (!switches.TryGetValue(key, out VixxyActivationPlan activation))
+                    {
+                        activation = new VixxyActivationPlan
+                        {
+                            Path = effect.Path,
+                            ComponentType = effect.TypeName,
+                            BindingType = effect.BindingType,
+                            Script = effect.Script,
+                            Target = SwitchTarget(effect.BindingType),
+                            Choices = new bool[count],
+                            Set = new bool[count],
+                        };
+                        switches.Add(key, activation);
+                        plan.Activations.Add(activation);
+                    }
+
+                    activation.Set[choice] = true;
+                    activation.Choices[choice] = effect.Enabled;
                 }
-
-                keys.UnionWith(states[choice].Keys);
-            }
-
-            foreach ((string path, bool renderer) in keys)
-            {
-                VixxyActivationPlan activation = new VixxyActivationPlan
-                {
-                    Path = path,
-                    Target = renderer ? VixxyActivationTarget.Renderer : VixxyActivationTarget.Component,
-                    Choices = new bool[count],
-                    Set = new bool[count],
-                };
-
-                for (int choice = 0; choice < count; choice++)
-                {
-                    activation.Set[choice] = states[choice].TryGetValue((path, renderer), out bool enabled);
-                    activation.Choices[choice] = enabled;
-                }
-
-                plan.Activations.Add(activation);
             }
         }
 

@@ -286,8 +286,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
             if (plan.OverridesApplied > 0)
             {
                 plan.Diagnostics.Add(DiagnosticSeverity.Mapped, "source.overridesApplied",
-                    $"{plan.OverridesApplied} property overrides from prefab variants and nested "
-                    + "prefab instances were applied to the prefabs they modify before reading.");
+                    $"Applied {plan.OverridesApplied} saved property overrides before reading the source components.");
             }
 
             foreach (ConversionSource source in sources)
@@ -559,7 +558,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
             }
 
             plan.ModularAvatarToggles.AddRange(
-                ModularAvatarToggleResolver.Resolve(documents, resolver, source));
+                ModularAvatarToggleResolver.Resolve(documents, resolver, source, plan.Locator, plan.ToggleDiagnostics));
 
             MergeVrcFury(plan,
                 VrcFuryToggleResolver.Resolve(documents, resolver, source, plan.Locator));
@@ -592,22 +591,16 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 if (VrcConstraintDocumentReader.TryGetKind(kind, out VrcConstraintKind constraintKind))
                 {
                     plan.ConstraintsFound++;
-                    if (!document.IsEnabled)
-                    {
-                        plan.Diagnostics.Add(DiagnosticSeverity.Mapped, "constraint.disabled",
-                            $"A {constraintKind} constraint was disabled, so it drove nothing. "
-                            + "None was written.");
-                        continue;
-                    }
-
                     PlannedConstraint constraint =
                         PlanConstraint(document, constraintKind, resolver, plan);
                     if (constraint != null)
                     {
                         constraint.Source = source;
+                        constraint.InitiallyDisabled = !document.IsEnabled;
                         plan.Constraints.Add(constraint);
                     }
 
+                    RegisterSwitch(plan, source, resolver, document, kind, null, constraint);
                     continue;
                 }
 
@@ -792,15 +785,9 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 }
 
                 plan.PhysBonesFound++;
-                if (!document.IsEnabled)
-                {
-                    plan.Diagnostics.Add(DiagnosticSeverity.Mapped, "physbone.disabled",
-                        "A PhysBone was disabled, so it simulated nothing. No rig was written.");
-                    continue;
-                }
-
                 PlannedJiggleRig rig =
                     PlanOne(document, resolver, colliders, profile, plan);
+                RegisterSwitch(plan, source, resolver, document, kind, rig, null);
                 if (rig == null)
                 {
                     plan.Unresolved++;
@@ -808,6 +795,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 }
 
                 rig.Source = source;
+                rig.InitiallyDisabled = !document.IsEnabled;
                 plan.Rigs.Add(rig);
             }
 
@@ -899,7 +887,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
 
             if (plan.ModularAvatarMenuFound > 0)
             {
-                plan.Diagnostics.Add(DiagnosticSeverity.Dropped, "modularAvatar.menus",
+                plan.Diagnostics.Add(DiagnosticSeverity.Warning, "modularAvatar.menus",
                     $"Modular Avatar menu and reactive components: {plan.ModularAvatarMenuFound}. "
                     + "See the control list for supported actions.");
             }
@@ -1001,6 +989,12 @@ namespace yuna0x0.Basis.Convert.Pipeline
             // of reading one: what Modular Avatar installs stands on its own.
             BuildModularAvatarControls(plan);
             BuildVrcFuryControls(plan);
+            FinishSwitches(plan);
+            foreach (var pending in plan.PendingColliders)
+            {
+                ResolveColliders(plan, pending.rig, pending.local);
+            }
+            plan.PendingColliders.Clear();
             ReportVixxyControls(plan);
             ReportOverlaps(plan);
 
@@ -2106,6 +2100,17 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 }
             }
 
+            if (rigPlan.ColliderSourceFileIds.Count > 0)
+            {
+                plan.PendingColliders.Add((planned, colliders));
+            }
+        }
+
+        // A prefab override may reference a collider defined later in the saved scene.
+        private static void ResolveColliders(AvatarConversionPlan plan, PlannedJiggleRig planned,
+            IReadOnlyDictionary<long, PlannedJiggleCollider> colliders)
+        {
+            JiggleRigPlan rigPlan = planned.Plan;
             foreach (long colliderFileId in rigPlan.ColliderSourceFileIds)
             {
                 if (!colliders.TryGetValue(colliderFileId, out PlannedJiggleCollider collider)
@@ -2323,15 +2328,6 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 return;
             }
 
-            int simple = 0;
-            foreach (ResolvedToggle toggle in plan.Toggles)
-            {
-                if (toggle.IsSimple)
-                {
-                    simple++;
-                }
-            }
-
             int before = plan.VixxyControls.Count;
 
             BuildVixxyControls(plan, plan.Toggles, plan.Locator.Root,
@@ -2346,7 +2342,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
             // rebuilt count is what was actually produced rather than what looked rebuildable,
             // since a layer that animates over time becomes a control and a motion together.
             plan.ToggleDiagnostics.Add(DiagnosticSeverity.Mapped, "expressions.togglesResolved",
-                $"{plan.Toggles.Count} animator layers traced from {toggleControls} menu toggles and radials; {rebuilt} became Vixxy controls, {simple} of them switching, blendshapes and material properties only. The rest are listed above.");
+                $"Traced {plan.Toggles.Count} layers from {toggleControls} toggles and radials. Planned {rebuilt} Vixxy controls.");
         }
 
         /// <summary>
@@ -2522,8 +2518,15 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 {
                     if (activation.MotionIndex < 0)
                     {
-                        Note("object " + activation.Path, control.MenuName);
+                        string kind = activation.Target == VixxyActivationTarget.Component
+                            ? activation.Script.ToString() : activation.ComponentType ?? activation.Target.ToString();
+                        Note(kind + " " + activation.Path, control.MenuName);
                     }
+                }
+
+                foreach (VixxyTransformPlan property in control.Transforms)
+                {
+                    Note($"{property.Property} on {property.Path}", control.MenuName);
                 }
 
                 foreach (VixxySubjectPlan subject in control.Subjects)
@@ -2682,9 +2685,8 @@ namespace yuna0x0.Basis.Convert.Pipeline
                     continue;
                 }
 
-                // The toggle's paths are relative to its prefab; the objects are the ones the
-                // avatar carries, under where that prefab sits.
-                Transform root = plan.Locator.LiveRootOf(toggle.Source);
+                // Reactive actions already use the scanned hierarchy. Merged clips use the prefab root.
+                Transform root = toggle.PathRoot ?? plan.Locator.LiveRootOf(toggle.Source);
                 if (root == null)
                 {
                     plan.ToggleDiagnostics.Add(DiagnosticSeverity.Warning, "vixxy.targetMissing",
@@ -2701,8 +2703,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
             {
                 plan.ToggleDiagnostics.Add(DiagnosticSeverity.Mapped, "modularAvatar.togglesRebuilt",
                     $"{rebuilt} of {plan.ModularAvatarToggles.Count} Modular Avatar menu toggles "
-                    + "were planned as Vixxy controls. They would otherwise do nothing on Basis, "
-                    + "which has no expression menu for Modular Avatar to install them into.");
+                    + "were planned as Vixxy controls.");
             }
         }
 
@@ -2722,9 +2723,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
                     plan.ToggleDiagnostics.Add(diagnostic);
                 }
 
-                // A control may switch nothing and only set blendshapes, which is how a body
-                // shape slider is built.
-                if (control.Activations.Count == 0 && control.Subjects.Count == 0)
+                if (control.Activations.Count == 0 && control.Subjects.Count == 0 && control.Transforms.Count == 0)
                 {
                     continue;
                 }
@@ -2732,7 +2731,8 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 PlannedVixxyControl planned = new PlannedVixxyControl { Plan = control };
                 List<VixxyActivationPlan> kept = new List<VixxyActivationPlan>();
                 int rigSwitches = 0;
-                int rendererSwitches = 0;
+                int constraintSwitches = 0;
+                int nativeSwitches = 0;
 
                 foreach (VixxyActivationPlan activation in control.Activations)
                 {
@@ -2746,23 +2746,20 @@ namespace yuna0x0.Basis.Convert.Pipeline
                         continue;
                     }
 
-                    // A script switch is a PhysBone switch when a rig is planned on that object;
-                    // the control then drives the rig. Any other script has no counterpart.
                     if (activation.Target == VixxyActivationTarget.Component)
                     {
-                        Transform host = root.Find(activation.Path);
-                        PlannedJiggleRig rig = host == null ? null : RigHostedAt(plan, host);
-                        if (rig == null)
+                        Transform host = string.IsNullOrEmpty(activation.Path) ? root : root.Find(activation.Path);
+                        if (host == null
+                            || !plan.SwitchTargets.TryGetValue((host, activation.Script), out var entry)
+                            || (entry.rig == null && entry.constraint == null))
                         {
-                            plan.ToggleDiagnostics.Add(DiagnosticSeverity.Dropped,
-                                "vixxy.componentSwitch.dropped",
-                                $"'{control.MenuName}' switches a component on {activation.Path} "
-                                + "that is not a converted PhysBone. That switch was left out.");
+                            plan.ToggleDiagnostics.Add(DiagnosticSeverity.Dropped, "vixxy.componentSwitch.dropped",
+                                $"'{control.MenuName}' has no unique converted target for a switch on '{activation.Path}'.");
                             continue;
                         }
 
-                        // A converted PhysBone is enabled; disabled ones write no rig at all.
-                        VixxyAuthoredDefaults.Apply(activation, true);
+                        VixxyAuthoredDefaults.Apply(activation,
+                            !(entry.rig?.InitiallyDisabled ?? entry.constraint.InitiallyDisabled));
                         if (AllEqual(activation.Choices))
                         {
                             continue;
@@ -2770,13 +2767,22 @@ namespace yuna0x0.Basis.Convert.Pipeline
 
                         kept.Add(activation);
                         planned.SourceTargets.Add(host);
-                        planned.SourceRigs.Add(rig);
-                        rigSwitches++;
+                        planned.SourceRigs.Add(entry.rig);
+                        if (entry.constraint != null)
+                        {
+                            planned.ConstraintSwitches.Add(activation, entry.constraint);
+                            constraintSwitches++;
+                        }
+                        else
+                        {
+                            rigSwitches++;
+                        }
                         continue;
                     }
 
-                    // Vixxy refuses to toggle the avatar root (CannotToggleRootGameObject).
-                    if (string.IsNullOrEmpty(activation.Path) || root.Find(activation.Path) == root)
+                    // The root restriction applies to GameObjects only.
+                    if (activation.Target == VixxyActivationTarget.Object
+                        && (string.IsNullOrEmpty(activation.Path) || root.Find(activation.Path) == root))
                     {
                         plan.ToggleDiagnostics.Add(DiagnosticSeverity.Warning, "vixxy.rootActivation",
                             $"'{control.MenuName}' switches the avatar root itself, which Vixxy "
@@ -2786,7 +2792,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
 
                     // Unity ignores a binding to a missing object, so the control keeps its
                     // other targets.
-                    Transform target = root.Find(activation.Path);
+                    Transform target = string.IsNullOrEmpty(activation.Path) ? root : root.Find(activation.Path);
                     if (target == null)
                     {
                         plan.ToggleDiagnostics.Add(DiagnosticSeverity.Warning, "vixxy.targetMissing",
@@ -2795,20 +2801,24 @@ namespace yuna0x0.Basis.Convert.Pipeline
                         continue;
                     }
 
-                    // A renderer switch drives the renderer's enabled flag, which Vixxy does for
-                    // a Renderer component the same way it sets an object active.
-                    if (activation.Target == VixxyActivationTarget.Renderer)
+                    if (activation.Target == VixxyActivationTarget.Renderer || activation.Target == VixxyActivationTarget.Native)
                     {
-                        Renderer renderer = target.GetComponent<Renderer>();
-                        if (renderer == null)
+                        Component[] matches = target.GetComponents(activation.BindingType);
+                        if (matches.Length != 1)
                         {
-                            plan.ToggleDiagnostics.Add(DiagnosticSeverity.Warning, "vixxy.targetMissing",
-                                $"'{control.MenuName}' switches a renderer on {activation.Path}, "
-                                + "which has none in this avatar. That switch was left out.");
+                            plan.ToggleDiagnostics.Add(DiagnosticSeverity.Dropped, "vixxy.componentSwitch.dropped",
+                                $"'{control.MenuName}' has no unique {activation.ComponentType} on '{activation.Path}'.");
                             continue;
                         }
 
-                        VixxyAuthoredDefaults.Apply(activation, renderer.enabled);
+                        bool enabled = matches[0] switch
+                        {
+                            Renderer renderer => renderer.enabled,
+                            Collider collider => collider.enabled,
+                            Cloth cloth => cloth.enabled,
+                            _ => false,
+                        };
+                        VixxyAuthoredDefaults.Apply(activation, enabled);
                         if (AllEqual(activation.Choices))
                         {
                             continue;
@@ -2817,7 +2827,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
                         kept.Add(activation);
                         planned.SourceTargets.Add(target);
                         planned.SourceRigs.Add(null);
-                        rendererSwitches++;
+                        nativeSwitches++;
                         continue;
                     }
 
@@ -2838,15 +2848,14 @@ namespace yuna0x0.Basis.Convert.Pipeline
 
                 control.Activations = kept;
 
-                if (rigSwitches > 0 || rendererSwitches > 0)
+                if (rigSwitches + constraintSwitches + nativeSwitches > 0)
                 {
                     plan.ToggleDiagnostics.Add(DiagnosticSeverity.Mapped, "vixxy.componentSwitch",
-                        $"'{control.MenuName}' switches {rigSwitches} PhysBones and "
-                        + $"{rendererSwitches} renderers. The control enables and disables the "
-                        + "jiggle rigs and renderers the same way it switches objects.");
+                        $"'{control.MenuName}' switches {rigSwitches} PhysBones, {constraintSwitches} constraints "
+                        + $"and {nativeSwitches} Unity components.");
                 }
 
-                if (control.Activations.Count == 0 && control.Subjects.Count == 0)
+                if (control.Activations.Count == 0 && control.Subjects.Count == 0 && control.Transforms.Count == 0)
                 {
                     plan.ToggleDiagnostics.Add(DiagnosticSeverity.Dropped, "vixxy.nothingToSwitch",
                         $"'{control.MenuName}' changed nothing that exists on this avatar, so no "
@@ -2858,6 +2867,22 @@ namespace yuna0x0.Basis.Convert.Pipeline
 
                 if (resolved)
                 {
+                    Texture2D Icon(string guid, long id)
+                    {
+                        Texture2D icon = ReferencedAsset.Load<Texture2D>(guid, id);
+                        if (!string.IsNullOrEmpty(guid) && icon == null)
+                        {
+                            plan.ToggleDiagnostics.Add(DiagnosticSeverity.Dropped, "vixxy.iconMissing",
+                                $"'{control.MenuName}' references an unavailable menu icon.");
+                        }
+                        return icon;
+                    }
+
+                    planned.MenuIcon = Icon(toggle.IconGuid, toggle.IconFileId);
+                    foreach (ResolvedChoice choice in toggle.Choices)
+                    {
+                        planned.ChoiceIcons.Add(Icon(choice.IconGuid, choice.IconFileId));
+                    }
                     AttachMotions(plan, control, planned, toggle, source);
                     planned.Source = source;
                     plan.VixxyControls.Add(planned);
@@ -2943,21 +2968,44 @@ namespace yuna0x0.Basis.Convert.Pipeline
             }
         }
 
-        /// <summary>The planned rig whose PhysBone sits on this object, if any.</summary>
-        private static PlannedJiggleRig RigHostedAt(AvatarConversionPlan plan, Transform host)
+        // An animation binding names the owner, even when a constraint drives another transform.
+        private static void RegisterSwitch(AvatarConversionPlan plan, ConversionSource source,
+            PrefabObjectResolver resolver, UnityYamlDocument document, SourceComponentKind kind,
+            PlannedJiggleRig rig, PlannedConstraint constraint)
         {
-            foreach (PlannedJiggleRig rig in plan.Rigs)
+            if (!document.TryGetTopLevelFileIdReference("m_GameObject", out long id)
+                || !resolver.TryResolveTransform(id, out Transform owner))
             {
-                if (rig.SourceHost == host
-                    || (plan.Locator != null
-                        && plan.Locator.TryLive(rig.Source, rig.SourceHost, out Transform live)
-                        && live == host))
-                {
-                    return rig;
-                }
+                return;
             }
 
-            return null;
+            if (plan.Locator.TryLive(source, owner, out Transform live))
+            {
+                owner = live;
+            }
+
+            // A binding cannot distinguish two instances of the same script on one object.
+            var key = (owner, kind);
+            plan.SwitchTargets[key] = plan.SwitchTargets.ContainsKey(key) ? default : (rig, constraint);
+        }
+
+        private static void FinishSwitches(AvatarConversionPlan plan)
+        {
+            plan.SwitchTargets.Clear();
+            int rigs = plan.Rigs.RemoveAll(r => r.InitiallyDisabled
+                && !plan.VixxyControls.Exists(c => c.SourceRigs.Contains(r)));
+            int constraints = plan.Constraints.RemoveAll(k => k.InitiallyDisabled
+                && !plan.VixxyControls.Exists(c => c.ConstraintSwitches.ContainsValue(k)));
+            if (rigs > 0)
+            {
+                plan.Diagnostics.Add(DiagnosticSeverity.Mapped, "physbone.disabled",
+                    $"Skipped {rigs} disabled PhysBones without a menu switch.");
+            }
+            if (constraints > 0)
+            {
+                plan.Diagnostics.Add(DiagnosticSeverity.Mapped, "constraint.disabled",
+                    $"Skipped {constraints} disabled constraints without a menu switch.");
+            }
         }
 
         private static bool AllEqual(bool[] choices)
@@ -3044,9 +3092,23 @@ namespace yuna0x0.Basis.Convert.Pipeline
             AvatarConversionPlan plan, VixxyControlPlan control, PlannedVixxyControl planned,
             Transform root)
         {
+            foreach (VixxyTransformPlan property in control.Transforms)
+            {
+                Transform target = string.IsNullOrEmpty(property.Path) ? root : root.Find(property.Path);
+                if (target == null || !ToggleToVixxyMapper.FillTransform(property,
+                        target.localPosition, target.localScale, target.localRotation))
+                {
+                    plan.ToggleDiagnostics.Add(DiagnosticSeverity.Dropped, "vixxy.transformInvalid",
+                        $"'{control.MenuName}' has a missing target or invalid {property.Property} on '{property.Path}'.");
+                    return false;
+                }
+
+                planned.PropertyTargets.Add(target);
+            }
+
             foreach (VixxySubjectPlan subject in control.Subjects)
             {
-                Transform target = root.Find(subject.Path);
+                Transform target = string.IsNullOrEmpty(subject.Path) ? root : root.Find(subject.Path);
                 Renderer renderer = target == null ? null : target.GetComponent<Renderer>();
 
                 if (renderer == null)

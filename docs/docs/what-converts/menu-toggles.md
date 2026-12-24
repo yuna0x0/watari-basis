@@ -33,12 +33,23 @@ transition happened to come first.
 
 ## What can be rebuilt
 
-- **Objects switched on and off.**
-- **Blendshapes**, as a weight per choice.
-- **Material properties**, including colours animated one channel at a time.
+| Source | Vixxy output |
+| --- | --- |
+| Object activity | An activation on the object's Transform |
+| PhysBone or VRChat constraint enabled state | An activation on the converted rig or Basis constraint |
+| Unity component enabled state | Mesh, Skinned Mesh, Trail or Particle System Renderer, Box, Capsule, Mesh or Sphere Collider, or Cloth |
+| Constant local position, rotation or scale | A vector or quaternion property on the target transform |
+| Blendshape | A weight for each choice |
+| Shader property | A float, colour or vector, including individual channels |
+| Available menu and choice icons | Texture references on the menu item and choices |
 
-Where a clip sets something on one side only, the other side keeps the avatar's authored value,
-read from the object rather than assumed to be the opposite.
+A missing value or axis keeps the value on the scanned instance. A disabled PhysBone or
+constraint is included only when a selected control can enable it. Deselecting the only
+target of a control also excludes the control.
+
+Script switches require a saved text clip with an identifiable script reference. Watari
+matches the component on the original owner even when a constraint drives a different
+transform. A missing or ambiguous component produces `vixxy.componentSwitch.dropped`.
 
 ## Controls with more than two states
 
@@ -53,9 +64,8 @@ under `subParameters`, and its layer holds a blend tree rather than transitions.
 Vixxy control presented as a slider, with the lowest and highest motions in the tree as its two
 choices.
 
-Vixxy interpolates in a straight line between a control's choices, so the two ends carry across
-exactly and the shape of the sweep between them does not. A tree holding motions between its ends
-is reported as `vixxy.puppetEnds`.
+Vixxy interpolates between the two ends. Rotations use spherical interpolation. A tree with
+intermediate motions produces `vixxy.puppetEnds`.
 
 Each control's Vixxy address is the toggle's parameter name. Basis routes an OSC float sent to
 `/avatar/parameters/<name>` to that address; see [Limitations](../limitations.md#osc).
@@ -70,9 +80,4 @@ Each control's Vixxy address is the toggle's parameter name. Basis routes an OSC
   parameter list to recreate, and anything driven by parameters outside a toggle has to be
   rebuilt by hand.
 
-A toggle that switches a PhysBone or a renderer carries that switch to the jiggle rig or the
-renderer. A switch on any other component is left out: `vixxy.componentSwitch.dropped`.
-
-A toggle that cannot be rebuilt is reported and left alone rather than partly converted. The one
-exception is an object the clip names that this avatar does not have: the control is written
-without it and the report says so (`vixxy.targetMissing`).
+A missing object produces `vixxy.targetMissing`. The control keeps its remaining targets.

@@ -19,6 +19,7 @@ choose the components to convert and review any settings that need manual work.
 | VRCFury Armature Links | Clothing bones attached to the avatar |
 | Supported rotation animation | Authored motion clips |
 | Menu toggles, selectors, radial puppets and VRM expressions | Vixxy controls with HVR Basis Comms |
+| VRCFury toggle actions and Modular Avatar menu reactions | Object and component switches, transforms, blendshapes and shader properties |
 
 Watari checks humanoid rigs for Basis IK. The report lists approximations and skipped features,
 including animator logic that cannot be represented by a control or a baked clip.

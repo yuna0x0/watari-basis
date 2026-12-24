@@ -17,6 +17,10 @@ Notable changes to this package. The format follows
 
 ### Added
 
+- Menu controls carry icons and constant local position, rotation and scale values.
+- Menu switches can enable converted VRChat constraints, initially disabled PhysBones, Unity colliders and Cloth.
+- VRCFury toggles support Scale, constant Animation Clip, Poiyomi flipbook frame and UV tile actions, and SCSS inventory slots.
+- Modular Avatar menu items combine Object Toggle and Shape Changer Set actions in one control.
 - VRChat contact senders and receivers convert to Basis spheres and capsules. Boxes are skipped (`contact.shape`).
 - VRM 0.x and 1.0 first-person renderer settings carry over to the Basis Avatar.
 - The report flags missing Modular Avatar build support, Reactive Move and Native Facial Tracking.
@@ -24,6 +28,10 @@ Notable changes to this package. The format follows
 
 ### Fixed
 
+- Component switches match the source script. Unrelated switches no longer drive a jiggle rig on the same object.
+- Prefab PhysBones can use colliders added in a saved scene.
+- VRCFury clip paths resolve from the owning object up to the avatar root. Viewer and platform restrictions are reported and skipped.
+- Deselecting a control's only target also excludes the empty control.
 - Converting a humanoid without a descriptor adds the Basis Avatar to the scene instance and leaves the source prefab unchanged.
 - VRCFury Armature Links count toward the selection and respect deselected clothing prefabs.
 - Missing HVR support no longer counts as a manual exclusion in the report.

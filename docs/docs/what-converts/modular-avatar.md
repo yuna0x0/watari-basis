@@ -14,28 +14,30 @@ prefabs even when the package is absent. Keep the components on the original ava
 [before building](../installation.md). A missing integration produces
 `modularAvatar.buildHookMissing`.
 
-The [tested hook](../versions.md) invokes the NDMF pipeline. It does not translate menu-driven
-reactive components to Vixxy. Watari handles the supported object toggles when HVR Basis Comms
-is present.
+With the [tested hook](../versions.md), Modular Avatar applies initial reactive values at
+build time. Watari writes menu changes to Vixxy for use after the build.
 
 ## Rebuilt
 
 A **Menu Item** names the parameter and **Merge Animator** supplies the layer that uses it.
 Watari traces the two together and writes a [Vixxy control](menu-toggles.md).
 
-`Object Toggle` needs no animator. Its objects switch while its own object is active, and the
-menu item on that object drives it. Objects it does not name keep their authored state. An
-inverted toggle acts while the item is off. An item with no parameter gets the one Modular Avatar
-assigns from the object's name; default, saved and synced carry onto the control.
+A Menu Item can drive **Object Toggle** and **Shape Changer** on the same object.
+Watari combines the switches and **Set** weights in one control. An inverted component
+acts while the item is off. The other state restores the values on the scanned avatar.
 
-Paths inside a merged animator's clips are relative to the object the animator was merged at, and
-are rebased before anything is resolved. An `Object Toggle` entry is resolved by its object
-reference first, then by its path, which Modular Avatar records from the avatar root.
+Items sharing a parameter in the same file can form a selector. Watari keeps integer
+values and assigns unused values to automatic choices. Conflicting or incomplete sets
+produce `modularAvatar.sharedReaction`.
+
+Merged animator paths start at the merge target. For reactive targets, Watari checks the
+object reference first, then the path from the avatar or clothing root.
 
 ## Other components
 
-- Menu-driven **Shape Changer**, **Material Setter** and **Material Swap** actions are reported
-  under `modularAvatar.menus`.
+- **Shape Changer Delete** removes mesh regions. A weight cannot restore them
+  (`modularAvatar.shapeDelete`).
+- Menu-driven **Material Setter** and **Material Swap** actions require manual setup.
 - **Reactive Move** requires animator-driven constraints (`modularAvatar.reactiveMove`).
 - **Native Facial Tracking** targets the VRChat descriptor (`modularAvatar.nativeFT`).
 - VRChat-specific build operations are reported under `modularAvatar.vrchatOnly`.

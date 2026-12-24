@@ -128,6 +128,41 @@ namespace yuna0x0.Basis.Convert.Tests
         }
 
         [Test]
+        public void APrefabRigCanReferenceAColliderAddedInTheScene()
+        {
+            GameObject avatar = Place(SamplePath);
+            var host = new GameObject("Collider");
+            SceneManager.MoveGameObjectToScene(host, _scene);
+            host.transform.SetParent(avatar.transform, false);
+            Assert.That(EditorSceneManager.SaveScene(_scene, ScenePath), Is.True);
+
+            string guid = AssetDatabase.AssetPathToGUID(SamplePath);
+            ulong hostId = GlobalObjectId.GetGlobalObjectIdSlow(host).targetObjectId;
+            string text = File.ReadAllText(ScenePath);
+            string target = $"    - target: {{fileID: 400002, guid: {guid}, type: 3}}\n";
+            text = text.Replace("    m_Modifications:\n", "    m_Modifications:\n"
+                + target + "      propertyPath: colliders.Array.size\n      value: 1\n      objectReference: {fileID: 0}\n"
+                + target + "      propertyPath: colliders.Array.data[0]\n      value: \n      objectReference: {fileID: 99003}\n");
+            File.WriteAllText(ScenePath, text.TrimEnd() + "\n--- !u!114 &99003\nMonoBehaviour:\n"
+                + $"  m_GameObject: {{fileID: {hostId}}}\n  m_Enabled: 1\n"
+                + $"  m_Script: {{fileID: -1631200402, guid: {KnownScriptIdentities.GuidVrcPhysBoneAssembly}, type: 3}}\n"
+                + "  rootTransform: {fileID: 0}\n  radius: 0.1\n");
+
+            AvatarConversionPlan plan = AvatarConversionPlanner.Plan(avatar);
+            Assert.That(plan.CollidersFound, Is.EqualTo(1));
+            Assert.That(plan.Rigs[0].Colliders, Has.Count.EqualTo(1));
+            Assert.That(plan.Rigs[0].Colliders[0].SourceTransform, Is.EqualTo(host.transform));
+            Assert.That(plan.AllDiagnostics().HasCode("physics.collider.unresolved"), Is.False);
+            plan.Options.Motion = false;
+            var rig = AvatarConverter.Apply(plan, avatar).Written[0];
+            using var serialized = new SerializedObject(rig);
+            var colliders = serialized.FindProperty("jiggleRigData.jiggleColliders");
+            Assert.That(colliders.arraySize, Is.EqualTo(1));
+            Assert.That(colliders.GetArrayElementAtIndex(0).FindPropertyRelative("transform").objectReferenceValue,
+                Is.EqualTo(host.transform));
+        }
+
+        [Test]
         public void ALinkedInstanceInASavedSceneStillReadsFromItsPrefab()
         {
             GameObject avatar = Place(SamplePath);

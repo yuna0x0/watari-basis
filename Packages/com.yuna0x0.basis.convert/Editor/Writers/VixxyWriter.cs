@@ -22,6 +22,10 @@ namespace yuna0x0.Basis.Convert.Writers
         /// </summary>
         public List<Component> Targets = new List<Component>();
 
+        public Texture2D MenuIcon;
+        public List<Texture2D> ChoiceIcons = new List<Texture2D>();
+        public List<Transform> PropertyTargets = new List<Transform>();
+
         /// <summary>Renderers the subjects act on, in the same order as the plan's subjects.</summary>
         public List<Renderer> Renderers = new List<Renderer>();
     }
@@ -57,6 +61,10 @@ namespace yuna0x0.Basis.Convert.Writers
 
             // choices and defaultValue are public; everything else here is not.
             component.choices = ChoicesOf(plan);
+            for (int i = 0; i < component.choices.Length && i < control.ChoiceIcons.Count; i++)
+            {
+                component.choices[i].icon = control.ChoiceIcons[i];
+            }
             component.defaultValue = plan.DefaultValue;
 
             SerializedObject serialized = new SerializedObject(component);
@@ -111,7 +119,7 @@ namespace yuna0x0.Basis.Convert.Writers
             serialized.ApplyModifiedPropertiesWithoutUndo();
             serialized.Dispose();
 
-            WriteMenuItem(control.Host, component, plan, undoName);
+            WriteMenuItem(control.Host, component, plan, control.MenuIcon, undoName);
 
             EditorUtility.SetDirty(component);
             return component;
@@ -130,7 +138,7 @@ namespace yuna0x0.Basis.Convert.Writers
             List<VixxySubjectPlan> planned = control.Plan.Subjects;
 
             int written = 0;
-            subjects.arraySize = control.Renderers.Count;
+            subjects.arraySize = control.Renderers.Count + control.PropertyTargets.Count;
 
             for (int i = 0; i < control.Renderers.Count && i < planned.Count; i++)
             {
@@ -140,17 +148,7 @@ namespace yuna0x0.Basis.Convert.Writers
                     continue;
                 }
 
-                SerializedProperty subject = subjects.GetArrayElementAtIndex(written);
-                subject.FindPropertyRelative("selection").enumValueIndex =
-                    (int)HVRVixxySelection.Normal;
-
-                SerializedProperty targets = subject.FindPropertyRelative("targets");
-                targets.arraySize = 1;
-                targets.GetArrayElementAtIndex(0).objectReferenceValue = renderer.gameObject;
-
-                subject.FindPropertyRelative("childrenOf").arraySize = 0;
-                subject.FindPropertyRelative("exceptions").arraySize = 0;
-
+                SerializedProperty subject = Subject(subjects, written, renderer.gameObject);
                 SerializedProperty properties = subject.FindPropertyRelative("properties");
                 properties.arraySize = planned[i].BlendShapes.Count
                     + planned[i].MaterialProperties.Count;
@@ -186,7 +184,41 @@ namespace yuna0x0.Basis.Convert.Writers
                 written++;
             }
 
+            for (int i = 0; i < control.PropertyTargets.Count; i++)
+            {
+                VixxyTransformPlan property = control.Plan.Transforms[i];
+                SerializedProperty subject = Subject(subjects, written++, control.PropertyTargets[i].gameObject);
+                SerializedProperty properties = subject.FindPropertyRelative("properties");
+                properties.arraySize = 1;
+                HVRVixxyPropertyBase value = property.Property == "localRotation"
+                    ? new HVRVixxyPropertyQuaternion { interpolation = HVRVixxyPropertyQuaternionInterpolation.Spherical }
+                    : new HVRVixxyPropertyVector3 { interpolation = HVRVixxyPropertyVector3Interpolation.Regular };
+                value.fullClassName = typeof(Transform).FullName;
+                value.variant = HVRVixxyPropertyVariant.Standard;
+                value.propertyName = property.Property;
+                SerializedProperty entry = properties.GetArrayElementAtIndex(0);
+                entry.managedReferenceValue = value;
+                SerializedProperty choices = entry.FindPropertyRelative("choices");
+                choices.arraySize = property.Choices.Length;
+                for (int c = 0; c < property.Choices.Length; c++)
+                {
+                    choices.GetArrayElementAtIndex(c).vector3Value = property.Choices[c];
+                }
+            }
+
             subjects.arraySize = written;
+        }
+
+        private static SerializedProperty Subject(SerializedProperty subjects, int index, GameObject target)
+        {
+            SerializedProperty subject = subjects.GetArrayElementAtIndex(index);
+            subject.FindPropertyRelative("selection").enumValueIndex = (int)HVRVixxySelection.Normal;
+            SerializedProperty targets = subject.FindPropertyRelative("targets");
+            targets.arraySize = 1;
+            targets.GetArrayElementAtIndex(0).objectReferenceValue = target;
+            subject.FindPropertyRelative("childrenOf").arraySize = 0;
+            subject.FindPropertyRelative("exceptions").arraySize = 0;
+            return subject;
         }
 
         /// <summary>
@@ -290,13 +322,14 @@ namespace yuna0x0.Basis.Convert.Writers
         }
 
         private static void WriteMenuItem(
-            GameObject host, HVRVixxyControl control, VixxyControlPlan plan, string undoName)
+            GameObject host, HVRVixxyControl control, VixxyControlPlan plan, Texture2D icon, string undoName)
         {
             HVRVixxyMenuItem item = Undo.AddComponent<HVRVixxyMenuItem>(host);
             Undo.SetCurrentGroupName(undoName);
 
             SerializedObject serialized = new SerializedObject(item);
 
+            serialized.FindProperty("icon").objectReferenceValue = icon;
             SerializedProperty title = serialized.FindProperty("title");
             if (title != null)
             {

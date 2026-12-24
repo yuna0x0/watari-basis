@@ -12,6 +12,8 @@ namespace yuna0x0.Basis.Convert.Pipeline
     {
         /// <summary>Label from the menu control that selects this choice.</summary>
         public string Name = string.Empty;
+        public string IconGuid;
+        public long IconFileId;
 
         /// <summary>Value of the parameter that selects it.</summary>
         public int Value;
@@ -29,6 +31,8 @@ namespace yuna0x0.Basis.Convert.Pipeline
     public sealed class ResolvedToggle
     {
         public string MenuName = string.Empty;
+        public string IconGuid;
+        public long IconFileId;
         public string Parameter = string.Empty;
         public string LayerName = string.Empty;
 
@@ -98,10 +102,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
             Choices[index].Effects = effects ?? new ClipEffects();
         }
 
-        /// <summary>
-        /// True when both sides do nothing but switch objects on and off, set blendshapes or set
-        /// material properties, which is exactly what a Vixxy control holds.
-        /// </summary>
+        /// <summary>All effects are constant values supported by the control reader.</summary>
         public bool IsSimple
         {
             get
@@ -186,6 +187,8 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 ResolvedToggle toggle = new ResolvedToggle
                 {
                     MenuName = NameFor(controls, layer),
+                    IconGuid = controls.Count == 1 ? controls[0].IconGuid : null,
+                    IconFileId = controls.Count == 1 ? controls[0].IconFileId : 0,
                     Parameter = layer.Parameter,
                     LayerName = layer.LayerName,
                 };
@@ -196,8 +199,11 @@ namespace yuna0x0.Basis.Convert.Pipeline
 
                 foreach (FxParameterState state in layer.States)
                 {
+                    VrcExpressionControl item = controls.Find(c => Mathf.RoundToInt(c.Value) == state.Value);
                     toggle.Choices.Add(new ResolvedChoice
                     {
+                        IconGuid = item?.IconGuid,
+                        IconFileId = item?.IconFileId ?? 0,
                         Name = ChoiceName(controls, state.Value, layer),
                         Value = state.Value,
                         Effects = EffectsOf(state),
@@ -301,6 +307,8 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 ResolvedToggle toggle = new ResolvedToggle
                 {
                     MenuName = control.Name,
+                    IconGuid = control.IconGuid,
+                    IconFileId = control.IconFileId,
                     Parameter = layer.Parameter,
                     LayerName = layer.LayerName,
                     IsSlider = true,

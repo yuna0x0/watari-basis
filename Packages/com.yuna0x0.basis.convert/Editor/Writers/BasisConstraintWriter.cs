@@ -10,6 +10,7 @@ namespace yuna0x0.Basis.Convert.Writers
     public sealed class ResolvedBasisConstraint
     {
         public BasisConstraintPlan Plan;
+        internal bool InitiallyDisabled;
         public GameObject Host;
         public List<Transform> Sources = new List<Transform>();
         public Transform WorldUpObject;

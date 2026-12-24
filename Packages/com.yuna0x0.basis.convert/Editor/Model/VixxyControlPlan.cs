@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using UnityEngine;
+using yuna0x0.Basis.Convert.Sources;
 
 namespace yuna0x0.Basis.Convert.Model
 {
-    /// <summary>One object a control switches, and its state in each choice.</summary>
     /// <summary>What an activation switches. Vixxy holds a Component either way.</summary>
     public enum VixxyActivationTarget
     {
@@ -16,11 +16,11 @@ namespace yuna0x0.Basis.Convert.Model
         /// <summary>The renderer on the object at the path, through its enabled flag.</summary>
         Renderer,
 
-        /// <summary>
-        /// A script component on the object at the path. Resolved later to the jiggle rig
-        /// written for a PhysBone there; anything else is dropped and reported.
-        /// </summary>
+        /// <summary>A converted script identified by its source assembly and file id.</summary>
         Component,
+
+        /// <summary>An existing Unity collider or cloth component.</summary>
+        Native,
     }
 
     public sealed class VixxyActivationPlan
@@ -28,6 +28,9 @@ namespace yuna0x0.Basis.Convert.Model
         /// <summary>Transform path relative to the avatar root.</summary>
         public string Path = string.Empty;
 
+        public string ComponentType;
+        public System.Type BindingType;
+        public SourceComponentKind Script;
         public VixxyActivationTarget Target = VixxyActivationTarget.Object;
 
         /// <summary>
@@ -138,6 +141,15 @@ namespace yuna0x0.Basis.Convert.Model
         public int Channels => Kind == VixxyMaterialPropertyKind.Float ? 1 : 4;
     }
 
+    /// <summary>One local transform property. Unkeyed axes inherit the scanned instance value.</summary>
+    public sealed class VixxyTransformPlan
+    {
+        public string Path;
+        public string Property;
+        public Vector3[] Choices;
+        internal List<TransformEffect>[] Channels;
+    }
+
     /// <summary>What a control sets on one renderer: blendshapes, material properties, or both.</summary>
     public sealed class VixxySubjectPlan
     {
@@ -202,6 +214,7 @@ namespace yuna0x0.Basis.Convert.Model
         public bool NetworkSynced = true;
 
         public List<VixxyActivationPlan> Activations = new List<VixxyActivationPlan>();
+        public List<VixxyTransformPlan> Transforms = new List<VixxyTransformPlan>();
         public List<VixxySubjectPlan> Subjects = new List<VixxySubjectPlan>();
 
         /// <summary>

@@ -13,11 +13,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
         /// <summary>The prefab the component was read from.</summary>
         public ConversionSource Source;
 
-        /// <summary>
-        /// The hierarchy transform the toggle's paths are relative to: the avatar for a Toggle,
-        /// whose actions name objects anywhere on it, and the prefab's own instance for a Full
-        /// Controller whose clips were authored against the object carrying it.
-        /// </summary>
+        /// <summary>The scanned root after each binding has been resolved from its owner.</summary>
         public Transform PathRoot;
     }
 
@@ -50,16 +46,8 @@ namespace yuna0x0.Basis.Convert.Pipeline
     }
 
     /// <summary>
-    /// Turns VRCFury's components into the toggles the Vixxy mapper already takes.
-    /// <para>
-    /// A Toggle feature is a menu item, a parameter and a list of actions; its on state is what
-    /// the actions do and its off state is the rest pose, except that an object toggle names
-    /// both sides. VRCFury applies the off clip to the resting state at build, so a "turn on"
-    /// object is off at rest whatever the prefab says. A Full Controller merges a controller,
-    /// menus and parameters from assets, which is the base avatar's own path with the clip
-    /// bindings moved under the object carrying the component. An Armature Link moves bones,
-    /// which nothing here does yet, so it is counted and warned about.
-    /// </para>
+    /// Resolves Toggle actions and Full Controller bindings on the scanned avatar.
+    /// Armature Link data is passed to the hierarchy planner.
     /// </summary>
     public static class VrcFuryToggleResolver
     {
@@ -77,7 +65,6 @@ namespace yuna0x0.Basis.Convert.Pipeline
             // the avatar object rather than the prefab holding the component. Without a
             // hierarchy to locate them in, the prefab stands for the avatar.
             hierarchy ??= new HierarchyLocator(source.Root, new List<ConversionSource> { source });
-            Transform root = source.Root.transform;
 
             foreach (UnityYamlDocument document in documents)
             {
@@ -103,7 +90,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
 
                         case VrcFuryFullControllerData controller:
                             result.FullControllers++;
-                            ResolveFullController(controller, data.OwnerGameObjectFileId, root, hierarchy, resolver, source, result);
+                            ResolveFullController(controller, data.OwnerGameObjectFileId, hierarchy, resolver, source, result);
                             break;
 
                         case VrcFuryArmatureLinkData link:
@@ -157,6 +144,8 @@ namespace yuna0x0.Basis.Convert.Pipeline
                     ? data.GlobalParam
                     : $"VF/{data.Name}#{ownerFileId}",
                 LayerName = "VRCFury Toggle",
+                IconGuid = data.Icon?.Guid,
+                IconFileId = data.Icon?.FileId ?? 0,
                 Saved = data.Saved,
                 NetworkSynced = true,
                 IsSlider = data.Slider,
@@ -175,8 +164,62 @@ namespace yuna0x0.Basis.Convert.Pipeline
 
             foreach (VrcFuryActionData action in data.Actions)
             {
+                if (action.Conditional)
+                {
+                    result.Diagnostics.Add(new ConversionDiagnostic(DiagnosticSeverity.Dropped,
+                        "vrcfury.action.condition", $"'{menuName}' skipped a platform or viewer specific {action.Class}."));
+                    continue;
+                }
+
                 switch (action.Kind)
                 {
+                    case VrcFuryActionKind.Scale:
+                        if (action.ObjectFileId != 0 && resolver.TryResolveTransform(action.ObjectFileId, out Transform scaleAsset)
+                            && hierarchy.TryLive(source, scaleAsset, out Transform scaleTarget))
+                        {
+                            string path = ModularAvatarToggleResolver.PathWithin(root, scaleTarget);
+                            for (int axis = 0; axis < 3; axis++)
+                            {
+                                on.Transforms.Add(new TransformEffect
+                                {
+                                    Path = path, Channel = TransformChannel.Scale, Axis = axis,
+                                    Value = action.Scale, Multiply = true,
+                                });
+                            }
+                        }
+                        else
+                        {
+                            Count(result.DroppedActions, action.Class);
+                        }
+                        break;
+
+                    case VrcFuryActionKind.AnimationClip:
+                        AnimationClip clip = ReferencedAsset.Load<AnimationClip>(action.Clip.Guid, action.Clip.FileId);
+                        if (clip == null || !resolver.TryResolveTransform(ownerFileId, out Transform owner)
+                            || !hierarchy.TryLive(source, owner, out Transform live))
+                        {
+                            result.Diagnostics.Add(new ConversionDiagnostic(DiagnosticSeverity.Dropped,
+                                "vrcfury.clip.unresolved", $"'{menuName}' has a missing clip or owner."));
+                            break;
+                        }
+
+                        ClipEffects effects = AnimationClipReader.Read(clip);
+                        if (effects.OtherCurves != 0 || effects.AnimatedCurves != 0 || effects.IsEmpty)
+                        {
+                            result.Diagnostics.Add(new ConversionDiagnostic(DiagnosticSeverity.Dropped,
+                                "vrcfury.clip.unsupported", $"'{menuName}' skipped an empty, animated or unsupported clip."));
+                            break;
+                        }
+
+                        ResolveBindings(effects, root, live, null, result, menuName);
+                        on.Activated.AddRange(effects.Activated);
+                        on.Deactivated.AddRange(effects.Deactivated);
+                        on.ComponentEnables.AddRange(effects.ComponentEnables);
+                        on.MaterialProperties.AddRange(effects.MaterialProperties);
+                        on.BlendShapes.AddRange(effects.BlendShapes);
+                        on.Transforms.AddRange(effects.Transforms);
+                        break;
+
                     case VrcFuryActionKind.ObjectToggle:
                         AddObjectToggle(action, hierarchy, resolver, source, on, off, menuName, result);
                         break;
@@ -186,7 +229,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
                         break;
 
                     case VrcFuryActionKind.MaterialProperty:
-                        AddMaterialProperty(action, hierarchy, resolver, source, on, menuName, result);
+                        AddMaterialProperty(action, hierarchy, resolver, source, on, off, menuName, result);
                         break;
 
                     case VrcFuryActionKind.MaterialSwap:
@@ -338,7 +381,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
 
         private static void AddMaterialProperty(
             VrcFuryActionData action, HierarchyLocator hierarchy, PrefabObjectResolver resolver,
-            ConversionSource source, ClipEffects on, string menuName, VrcFuryReadResult result)
+            ConversionSource source, ClipEffects on, ClipEffects off, string menuName, VrcFuryReadResult result)
         {
             if (string.IsNullOrEmpty(action.PropertyName) || action.PropertyName.Contains("."))
             {
@@ -412,6 +455,15 @@ namespace yuna0x0.Basis.Convert.Pipeline
 
                 if (type == VrcFuryMaterialPropertyType.Float)
                 {
+                    if (action.OffValue.HasValue)
+                    {
+                        off.MaterialProperties.Add(new MaterialPropertyEffect
+                        {
+                            Path = path, RendererTypeName = typeName,
+                            PropertyName = action.PropertyName, Channel = -1, Value = action.OffValue.Value,
+                        });
+                    }
+
                     on.MaterialProperties.Add(new MaterialPropertyEffect
                     {
                         Path = path, RendererTypeName = typeName,
@@ -475,16 +527,11 @@ namespace yuna0x0.Basis.Convert.Pipeline
         }
 
         private static void ResolveFullController(
-            VrcFuryFullControllerData data, long ownerFileId, Transform root,
+            VrcFuryFullControllerData data, long ownerFileId,
             HierarchyLocator hierarchy, PrefabObjectResolver resolver, ConversionSource source,
             VrcFuryReadResult result)
         {
-            // Clip paths are relative to the prefab, or to the avatar when the controller was
-            // authored against it; either way the objects are the avatar's own.
-            Transform pathRoot = data.RootBindingsApplyToAvatar
-                ? hierarchy.Root
-                : hierarchy.LiveRootOf(source);
-
+            Transform pathRoot = hierarchy.Root;
             if (data.HasFaceTracking)
             {
                 result.Diagnostics.Add(new ConversionDiagnostic(DiagnosticSeverity.Dropped,
@@ -518,26 +565,13 @@ namespace yuna0x0.Basis.Convert.Pipeline
                     + $"read ({problem.Kind}): {(problem.Path.Length > 0 ? problem.Path : problem.Guid)}."));
             }
 
-            // Bindings in the merged clips are relative to the object carrying the component
-            // unless the controller was authored against the avatar root.
-            string prefix = string.Empty;
-            if (!data.RootBindingsApplyToAvatar)
+            long rootId = data.RootObjectOverrideFileId != 0L ? data.RootObjectOverrideFileId : ownerFileId;
+            if (!resolver.TryResolveTransform(rootId, out Transform asset)
+                || !hierarchy.TryLive(source, asset, out Transform owner))
             {
-                Transform from = null;
-                if (data.RootObjectOverrideFileId != 0L)
-                {
-                    resolver.TryResolveTransform(data.RootObjectOverrideFileId, out from);
-                }
-
-                if (from == null)
-                {
-                    resolver.TryResolveTransform(ownerFileId, out from);
-                }
-
-                if (from != null && from.IsChildOf(root))
-                {
-                    prefix = ModularAvatarToggleResolver.PathWithin(root, from);
-                }
+                result.Diagnostics.Add(new ConversionDiagnostic(DiagnosticSeverity.Dropped,
+                    "vrcfury.fullController.owner", "The controller's binding root could not be resolved."));
+                return;
             }
 
             int traced = 0;
@@ -562,8 +596,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 {
                     foreach (ResolvedChoice choice in toggle.Choices)
                     {
-                        choice.Effects = Rewrite(
-                            ModularAvatarToggleResolver.Rebase(choice.Effects, prefix), data.RewriteBindings);
+                        ResolveBindings(choice.Effects, pathRoot, owner, data, result, toggle.MenuName);
                     }
 
                     if (data.IgnoreSaved)
@@ -588,43 +621,79 @@ namespace yuna0x0.Basis.Convert.Pipeline
             }
         }
 
-        /// <summary>VRCFury's binding rewrites: a leading path replaced, or a path dropped.</summary>
-        private static ClipEffects Rewrite(ClipEffects effects, List<VrcFuryBindingRewrite> rewrites)
+        // Resolve each clip binding relative to its owner, then each ancestor up to the avatar.
+        private static void ResolveBindings(ClipEffects effects, Transform root, Transform owner,
+            VrcFuryFullControllerData controller, VrcFuryReadResult result, string menuName)
         {
-            if (rewrites.Count == 0)
+            int missing = 0;
+            string Resolve(string path, System.Type required)
             {
-                return effects;
-            }
-
-            string Apply(string path)
-            {
-                foreach (VrcFuryBindingRewrite rewrite in rewrites)
+                if (controller != null)
                 {
-                    if (string.IsNullOrEmpty(rewrite.From))
+                    path = RewritePath(path, controller.RewriteBindings);
+                    if (path == null || (path.Length == 0 && controller.RootBindingsApplyToAvatar))
                     {
-                        continue;
-                    }
-
-                    if (path == rewrite.From || path.StartsWith(rewrite.From + "/"))
-                    {
-                        if (rewrite.Delete)
-                        {
-                            return null;
-                        }
-
-                        return rewrite.To + path.Substring(rewrite.From.Length);
+                        return path;
                     }
                 }
 
-                return path;
+                for (Transform from = path.StartsWith("/") ? root : owner; from != null; from = from.parent)
+                {
+                    Transform target = from;
+                    foreach (string part in path.Split('/'))
+                    {
+                        if (part == "" || part == ".") continue;
+                        target = part == ".." ? (target == root ? null : target.parent) : target.Find(part);
+                        if (target == null) break;
+                    }
+
+                    if (target != null && (required == null || target.GetComponent(required) != null))
+                    {
+                        return ModularAvatarToggleResolver.PathWithin(root, target);
+                    }
+
+                    if (from == root) break;
+                }
+
+                missing++;
+                return null;
             }
 
-            effects.Activated = Rewritten(effects.Activated, Apply);
-            effects.Deactivated = Rewritten(effects.Deactivated, Apply);
-            effects.BlendShapes.RemoveAll(effect => (effect.Path = Apply(effect.Path)) == null);
-            effects.MaterialProperties.RemoveAll(effect => (effect.Path = Apply(effect.Path)) == null);
-            effects.ComponentEnables.RemoveAll(effect => (effect.Path = Apply(effect.Path)) == null);
-            return effects;
+            string Locate(string path) => Resolve(path, null);
+            effects.Activated = Rewritten(effects.Activated, Locate);
+            effects.Deactivated = Rewritten(effects.Deactivated, Locate);
+            effects.AnimatedRotationPaths = Rewritten(effects.AnimatedRotationPaths, Locate);
+            effects.BlendShapes.RemoveAll(e => (e.Path = Resolve(e.Path, typeof(SkinnedMeshRenderer))) == null);
+            effects.MaterialProperties.RemoveAll(e => (e.Path = Resolve(e.Path, typeof(Renderer))) == null);
+            effects.ComponentEnables.RemoveAll(e => (e.Path = Resolve(e.Path,
+                e.BindingType == typeof(MonoBehaviour) ? null : e.BindingType)) == null);
+            effects.Transforms.RemoveAll(e => (e.Path = Locate(e.Path)) == null);
+            foreach (TransformEffect effect in effects.Transforms)
+            {
+                effect.Multiply = effect.Channel == TransformChannel.Scale && effect.Path.Length == 0;
+            }
+
+            if (missing != 0)
+            {
+                result.Diagnostics.Add(new ConversionDiagnostic(DiagnosticSeverity.Dropped,
+                    "vrcfury.binding.unresolved", $"'{menuName}' has {missing} missing clip targets."));
+            }
+        }
+
+        private static string RewritePath(string path, List<VrcFuryBindingRewrite> rewrites)
+        {
+            foreach (VrcFuryBindingRewrite rewrite in rewrites)
+            {
+                string from = (rewrite.From ?? "").TrimEnd('/');
+                string to = rewrite.To == "/" ? "/" : (rewrite.To ?? "").TrimEnd('/');
+                if (from.Length != 0 && path != from && !path.StartsWith(from + "/")) continue;
+                if (rewrite.Delete) return null;
+                string suffix = from.Length == 0 ? path : path.Substring(from.Length).TrimStart('/');
+                path = to.Length == 0 || suffix.StartsWith("/") ? suffix
+                    : suffix.Length == 0 ? to : to == "/" ? "/" + suffix : to + "/" + suffix;
+            }
+
+            return path;
         }
 
         private static List<string> Rewritten(List<string> paths, System.Func<string, string> apply)

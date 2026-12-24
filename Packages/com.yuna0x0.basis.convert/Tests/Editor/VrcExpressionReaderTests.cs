@@ -38,7 +38,9 @@ namespace yuna0x0.Basis.Convert.Tests
                 "    style: 0",
                 "    subMenu: {fileID: 0}",
                 "    subParameters: []",
-                "    labels: []",
+                "    labels:",
+                "    - name: Nested",
+                "      icon: {fileID: 0}",
                 "  - name: More",
                 "    icon: {fileID: 0}",
                 "    type: 103",
@@ -61,6 +63,8 @@ namespace yuna0x0.Basis.Convert.Tests
             Assert.That(toggle.Type, Is.EqualTo(VrcExpressionControlType.Toggle));
             Assert.That(toggle.Value, Is.EqualTo(1f).Within(1e-6f));
             Assert.That(toggle.HasIcon, Is.True);
+            Assert.That(toggle.IconGuid, Is.EqualTo("2e15f60602810d745866d8a8618ac313"));
+            Assert.That(toggle.IconFileId, Is.EqualTo(2800000));
 
             VrcExpressionControl subMenu = menu.Controls[1];
             Assert.That(subMenu.Type, Is.EqualTo(VrcExpressionControlType.SubMenu));

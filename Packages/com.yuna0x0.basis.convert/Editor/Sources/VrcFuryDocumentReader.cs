@@ -28,6 +28,8 @@ namespace yuna0x0.Basis.Convert.Sources
         BlendShape,
         MaterialSwap,
         MaterialProperty,
+        Scale,
+        AnimationClip,
     }
 
     public enum VrcFuryObjectToggleMode
@@ -49,6 +51,7 @@ namespace yuna0x0.Basis.Convert.Sources
     public sealed class VrcFuryActionData
     {
         public VrcFuryActionKind Kind;
+        public bool Conditional;
 
         /// <summary>The class name, kept for the report when the kind is Other.</summary>
         public string Class = string.Empty;
@@ -57,6 +60,8 @@ namespace yuna0x0.Basis.Convert.Sources
 
         // Object toggle
         public long ObjectFileId;
+        public float Scale = 1f;
+        public VrcFuryAssetReference Clip;
         public VrcFuryObjectToggleMode Mode = VrcFuryObjectToggleMode.TurnOn;
 
         // Blendshape
@@ -77,6 +82,7 @@ namespace yuna0x0.Basis.Convert.Sources
         public string PropertyName = string.Empty;
         public VrcFuryMaterialPropertyType PropertyType = VrcFuryMaterialPropertyType.Float;
         public float Value;
+        public float? OffValue;
         public float[] ValueVector = new float[4];
         public float[] ValueColor = { 1f, 1f, 1f, 1f };
     }
@@ -89,6 +95,7 @@ namespace yuna0x0.Basis.Convert.Sources
         public bool Saved;
         public bool Slider;
         public int SliderBitWidthOverride;
+        public VrcFuryAssetReference Icon;
         public bool SliderInactiveAtZero;
         public float DefaultSliderValue;
         public bool DefaultOn;
@@ -159,6 +166,8 @@ namespace yuna0x0.Basis.Convert.Sources
         public int Bone;
         public bool UseObject;
         public long ObjectFileId;
+        public float Scale = 1f;
+        public VrcFuryAssetReference Clip;
         public string Offset = string.Empty;
     }
 
@@ -193,7 +202,7 @@ namespace yuna0x0.Basis.Convert.Sources
     /// </summary>
     public static class VrcFuryDocumentReader
     {
-        private static readonly Regex GuidInId = new Regex(@"^(?<guid>[0-9a-fA-F]{32})", RegexOptions.Compiled);
+        private static readonly Regex GuidInId = new Regex(@"^(?<guid>[0-9a-fA-F]{32})(?::(?<file>-?\d+))?", RegexOptions.Compiled);
 
         public static VrcFuryComponentData Read(UnityYamlDocument document)
         {
@@ -305,6 +314,7 @@ namespace yuna0x0.Basis.Convert.Sources
                 Saved = data.Bool("saved"),
                 Slider = data.Bool("slider"),
                 SliderBitWidthOverride = data.Int("sliderBitWidthOverride"),
+                Icon = data.Bool("enableIcon") ? ReadReference(data.Child("icon")) : null,
                 SliderInactiveAtZero = data.Bool("sliderInactiveAtZero"),
                 DefaultSliderValue = data.Float("defaultSliderValue"),
                 DefaultOn = data.Bool("defaultOn"),
@@ -353,10 +363,23 @@ namespace yuna0x0.Basis.Convert.Sources
             {
                 Class = className,
                 Version = data.Int("version", -1),
+                Conditional = data.Bool("localOnly") || data.Bool("remoteOnly")
+                    || data.Bool("desktopActive") != data.Bool("androidActive"),
             };
 
             switch (className)
             {
+                case "ScaleAction":
+                    action.Kind = VrcFuryActionKind.Scale;
+                    action.ObjectFileId = data.FileId("obj");
+                    action.Scale = data.Float("scale", 1f);
+                    break;
+
+                case "AnimationClipAction":
+                    action.Kind = VrcFuryActionKind.AnimationClip;
+                    action.Clip = ReadReference(data.Child("clip"));
+                    break;
+
                 case "ObjectToggleAction":
                     action.Kind = VrcFuryActionKind.ObjectToggle;
                     action.ObjectFileId = data.FileId("obj");
@@ -382,6 +405,39 @@ namespace yuna0x0.Basis.Convert.Sources
                     action.RendererFileId = data.FileId("renderer");
                     action.MaterialIndex = data.Int("materialIndex");
                     action.MaterialGuid = ReadReference(data.Child("mat")).Guid;
+                    break;
+
+                case "FlipbookAction":
+                    action.Kind = VrcFuryActionKind.MaterialProperty;
+                    action.RendererFileId = data.FileId("renderer");
+                    if (action.Version < 1 && action.RendererFileId == 0)
+                    {
+                        action.RendererObjectFileId = data.FileId("obj");
+                    }
+                    action.PropertyName = "_FlipbookCurrentFrame";
+                    action.Value = data.Int("frame") + 0.5f;
+                    break;
+
+                case "PoiyomiUVTileAction":
+                    int row = data.Int("row");
+                    int column = data.Int("column");
+                    if (row < 0 || row > 3 || column < 0 || column > 3) break;
+                    action.Kind = VrcFuryActionKind.MaterialProperty;
+                    action.RendererFileId = data.FileId("renderer");
+                    string prefix = data.Bool("dissolve") ? "_UVTileDissolveAlpha_Row" : "_UDIMDiscardRow";
+                    string suffix = data.Text("renamedMaterial");
+                    action.PropertyName = $"{prefix}{row}_{column}" + (string.IsNullOrEmpty(suffix) ? "" : "_" + suffix);
+                    action.Value = 0f;
+                    action.OffValue = 1f;
+                    break;
+
+                case "ShaderInventoryAction":
+                    action.Kind = VrcFuryActionKind.MaterialProperty;
+                    action.RendererFileId = data.FileId("renderer");
+                    int slot = data.Int("slot", 1);
+                    action.PropertyName = $"_InventoryItem{slot:D2}Animated";
+                    action.Value = 1f;
+                    action.OffValue = 0f;
                     break;
 
                 case "MaterialPropertyAction":
@@ -456,6 +512,8 @@ namespace yuna0x0.Basis.Convert.Sources
                 if (match.Success)
                 {
                     reference.Guid = match.Groups["guid"].Value;
+                    long.TryParse(match.Groups["file"].Value, NumberStyles.Integer,
+                        CultureInfo.InvariantCulture, out reference.FileId);
                 }
             }
 
@@ -465,7 +523,7 @@ namespace yuna0x0.Basis.Convert.Sources
                 if (GuidInId.IsMatch(legacy))
                 {
                     reference.Guid = legacy;
-                    reference.FileId = (long)block.Float("fileID");
+                    reference.FileId = block.Long("fileID");
                 }
             }
 

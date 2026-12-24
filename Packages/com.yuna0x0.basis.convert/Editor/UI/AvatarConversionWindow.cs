@@ -1104,8 +1104,8 @@ namespace yuna0x0.Basis.Convert.UI
                             ? $"{control.Plan.MenuName}  ({control.Source.Name})"
                             : control.Plan.MenuName;
 
-                        EditorGUILayout.LabelField(label, GUILayout.MinWidth(120f));
-                        GUILayout.Label(Describe(control.Plan), EditorStyles.wordWrappedLabel);
+                        WrappedLabel(label);
+                        WrappedLabel(Describe(control.Plan));
                     }
                 }
             }
@@ -1143,6 +1143,11 @@ namespace yuna0x0.Basis.Convert.UI
                 {
                     objects++;
                 }
+            }
+
+            if (plan.Transforms.Count > 0)
+            {
+                parts.Add($"{plan.Transforms.Count} transform properties");
             }
 
             if (objects > 0)

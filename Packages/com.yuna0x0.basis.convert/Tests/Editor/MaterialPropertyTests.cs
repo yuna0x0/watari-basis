@@ -96,9 +96,9 @@ namespace yuna0x0.Basis.Convert.Tests
             ClipEffects effects = AnimationClipReader.Read(clip);
 
             Assert.That(effects.MaterialProperties, Is.Empty);
-            Assert.That(effects.OtherCurves, Is.EqualTo(1),
-                "Vixxy applies material properties through a MaterialPropertyBlock, which only "
-                + "renderers have.");
+            Assert.That(effects.OtherCurves, Is.Zero);
+            Assert.That(effects.Transforms[0].Channel, Is.EqualTo(TransformChannel.Position));
+            Object.DestroyImmediate(clip);
         }
 
         [Test]

@@ -38,7 +38,6 @@ namespace yuna0x0.Basis.Convert.Sources
         public float Value;
     }
 
-    /// <summary>What a clip does, reduced to the states Vixxy can hold.</summary>
     /// <summary>A component the clip enables or disables, by driving its m_Enabled.</summary>
     public sealed class ComponentEnableEffect
     {
@@ -46,7 +45,26 @@ namespace yuna0x0.Basis.Convert.Sources
 
         /// <summary>The binding's type name: a renderer type, or MonoBehaviour for a script.</summary>
         public string TypeName = string.Empty;
+        public SourceComponentKind Script;
+        public System.Type BindingType;
         public bool Enabled;
+    }
+
+    public enum TransformChannel
+    {
+        Position,
+        Scale,
+        Euler,
+        Quaternion,
+    }
+
+    public sealed class TransformEffect
+    {
+        public string Path;
+        public TransformChannel Channel;
+        public int Axis;
+        public float Value;
+        public bool Multiply;
     }
 
     public sealed class ClipEffects
@@ -57,6 +75,7 @@ namespace yuna0x0.Basis.Convert.Sources
         /// <summary>Transform paths the clip switches off.</summary>
         public List<string> Deactivated = new List<string>();
 
+        public List<TransformEffect> Transforms = new List<TransformEffect>();
         public List<BlendShapeEffect> BlendShapes = new List<BlendShapeEffect>();
 
         public List<MaterialPropertyEffect> MaterialProperties =
@@ -68,11 +87,7 @@ namespace yuna0x0.Basis.Convert.Sources
         /// </summary>
         public List<ComponentEnableEffect> ComponentEnables = new List<ComponentEnableEffect>();
 
-        /// <summary>
-        /// Curves driving something other than object activity, a blendshape or a material
-        /// property: transforms, component fields, anything else. Counted so a conversion can
-        /// say the clip did more than came across.
-        /// </summary>
+        /// <summary>Bindings outside the supported set of properties.</summary>
         public int OtherCurves;
 
         /// <summary>Curves whose value changes over time rather than holding one value.</summary>
@@ -93,7 +108,7 @@ namespace yuna0x0.Basis.Convert.Sources
 
         public bool IsEmpty =>
             Activated.Count == 0 && Deactivated.Count == 0 && BlendShapes.Count == 0
-            && MaterialProperties.Count == 0 && ComponentEnables.Count == 0;
+            && MaterialProperties.Count == 0 && ComponentEnables.Count == 0 && Transforms.Count == 0;
     }
 
     /// <summary>
@@ -122,12 +137,25 @@ namespace yuna0x0.Basis.Convert.Sources
             // control cannot hold. GetCurveBindings does not list them.
             effects.OtherCurves += AnimationUtility.GetObjectReferenceCurveBindings(clip).Length;
 
+            HashSet<string> scriptPaths = null;
             foreach (EditorCurveBinding binding in AnimationUtility.GetCurveBindings(clip))
             {
                 AnimationCurve curve = AnimationUtility.GetEditorCurve(clip, binding);
                 if (curve == null || curve.length == 0)
                 {
                     continue;
+                }
+
+                // Unity can collapse several missing scripts on one object into MonoBehaviour.
+                // Read their separate script references and curves from the saved clip.
+                if (binding.propertyName == "m_Enabled"
+                    && (binding.type == null || binding.type == typeof(MonoBehaviour)))
+                {
+                    scriptPaths ??= ReadScriptSwitches(clip, effects);
+                    if (scriptPaths.Contains(binding.path))
+                    {
+                        continue;
+                    }
                 }
 
                 if (!TryGetConstant(curve, out float value))
@@ -160,6 +188,11 @@ namespace yuna0x0.Basis.Convert.Sources
                     continue;
                 }
 
+                if (binding.type == typeof(Transform) && ReadTransform(binding, value, effects))
+                {
+                    continue;
+                }
+
                 if (binding.propertyName.StartsWith(BlendShapePrefix))
                 {
                     effects.BlendShapes.Add(new BlendShapeEffect
@@ -183,6 +216,7 @@ namespace yuna0x0.Basis.Convert.Sources
                     {
                         Path = binding.path,
                         TypeName = binding.type != null ? binding.type.Name : string.Empty,
+                        BindingType = binding.type,
                         Enabled = value >= 0.5f,
                     });
                     continue;
@@ -191,7 +225,92 @@ namespace yuna0x0.Basis.Convert.Sources
                 effects.OtherCurves++;
             }
 
+            // Authored motion owns the entire rotation, including its constant channels.
+            effects.Transforms.RemoveAll(t => (t.Channel == TransformChannel.Quaternion
+                || t.Channel == TransformChannel.Euler) && effects.AnimatedRotationPaths.Contains(t.Path));
             return effects;
+        }
+
+        private static bool ReadTransform(EditorCurveBinding binding, float value, ClipEffects effects)
+        {
+            string name = binding.propertyName;
+            int dot = name.LastIndexOf('.');
+            if (dot < 0 || dot != name.Length - 2)
+            {
+                return false;
+            }
+
+            TransformChannel channel;
+            switch (name.Substring(0, dot))
+            {
+                case "m_LocalPosition": channel = TransformChannel.Position; break;
+                case "m_LocalScale": channel = TransformChannel.Scale; break;
+                case "m_LocalRotation": channel = TransformChannel.Quaternion; break;
+                case "localEulerAngles":
+                case "localEulerAnglesRaw":
+                case "localEulerAnglesBaked": channel = TransformChannel.Euler; break;
+                default: return false;
+            }
+
+            int axis = "xyzw".IndexOf(name[dot + 1]);
+            if (axis < 0 || (axis == 3 && channel != TransformChannel.Quaternion))
+            {
+                return false;
+            }
+
+            effects.Transforms.Add(new TransformEffect
+            {
+                Path = binding.path, Channel = channel, Axis = axis, Value = value,
+            });
+            return true;
+        }
+
+        private static HashSet<string> ReadScriptSwitches(AnimationClip clip, ClipEffects effects)
+        {
+            HashSet<string> paths = new HashSet<string>();
+            string path = AssetDatabase.GetAssetPath(clip);
+            if (string.IsNullOrEmpty(path) || !path.EndsWith(".anim", System.StringComparison.OrdinalIgnoreCase)
+                || !AssetDatabase.TryGetGUIDAndLocalFileIdentifier(clip, out _, out long fileId))
+            {
+                return paths;
+            }
+
+            foreach (UnityYamlDocument document in UnityYamlScanner.ScanFile(path))
+            {
+                if (document.FileId != fileId
+                    || !document.TryGetTopLevelBlock("m_FloatCurves", out List<string> curves))
+                {
+                    continue;
+                }
+
+                foreach (UnityYamlBlock entry in UnityYamlBlock.Of(curves).Entries())
+                {
+                    if (entry.Int("classID") != UnityYamlScanner.ClassIdMonoBehaviour
+                        || entry.Text("attribute") != "m_Enabled")
+                    {
+                        continue;
+                    }
+
+                    string target = UnityYamlValues.DecodeString(entry.Text("path"));
+                    paths.Add(target);
+                    AnimationCurve curve = UnityYamlValues.ParseCurveKeyframes(entry.Lines);
+                    if (curve == null || curve.length == 0 || !TryGetConstant(curve, out float value))
+                    {
+                        effects.OtherCurves++;
+                        continue;
+                    }
+
+                    effects.ComponentEnables.Add(new ComponentEnableEffect
+                    {
+                        Path = target,
+                        TypeName = nameof(MonoBehaviour),
+                        Script = KnownScriptIdentities.Resolve(entry.Guid("script") ?? "", entry.FileId("script")),
+                        Enabled = value >= 0.5f,
+                    });
+                }
+            }
+
+            return paths;
         }
 
         /// <summary>
@@ -273,11 +392,20 @@ namespace yuna0x0.Basis.Convert.Sources
         /// </summary>
         private static bool TryGetConstant(AnimationCurve curve, out float value)
         {
-            value = curve.keys[0].value;
+            Keyframe[] keys = curve.keys;
+            value = keys[0].value;
+            if (!float.IsFinite(value))
+            {
+                return false;
+            }
 
             for (int i = 1; i < curve.length; i++)
             {
-                if (!Mathf.Approximately(curve.keys[i].value, value))
+                float left = keys[i - 1].outTangent;
+                float right = keys[i].inTangent;
+                bool step = float.IsInfinity(left) || float.IsInfinity(right);
+                if (!Mathf.Approximately(keys[i].value, value)
+                    || (!step && (left != 0f || right != 0f)))
                 {
                     return false;
                 }

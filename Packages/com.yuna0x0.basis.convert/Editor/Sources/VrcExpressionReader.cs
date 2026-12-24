@@ -80,6 +80,13 @@ namespace yuna0x0.Basis.Convert.Sources
                     continue;
                 }
 
+                // Nested puppet labels have names and icons of their own.
+                if (!startsEntry && (line.TrimStart().StartsWith("-")
+                    || (indent > ControlIndent + 2 && !(inParameterBlock && indent == ControlIndent + 4))))
+                {
+                    continue;
+                }
+
                 if (current == null)
                 {
                     continue;
@@ -150,7 +157,10 @@ namespace yuna0x0.Basis.Convert.Sources
                         break;
 
                     case "icon":
-                        current.HasIcon = GuidPattern.IsMatch(value);
+                        Match icon = GuidPattern.Match(value);
+                        current.HasIcon = icon.Success;
+                        current.IconGuid = icon.Groups["guid"].Value;
+                        UnityYamlValues.TryParseFileId(value, out current.IconFileId);
                         inParameterBlock = false;
                         break;
 

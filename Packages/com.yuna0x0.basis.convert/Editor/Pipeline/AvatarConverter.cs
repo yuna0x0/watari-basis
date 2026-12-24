@@ -162,6 +162,10 @@ namespace yuna0x0.Basis.Convert.Pipeline
             foreach ((PlannedJiggleRig planned, ResolvedJiggleRig resolved) in plannedRigs)
             {
                 JiggleRig written = JiggleRigWriter.Write(resolved, undoName);
+                if (planned.InitiallyDisabled)
+                {
+                    written.enabled = false;
+                }
                 rigs[planned] = written;
                 result.Written.Add(written);
                 result.RigsWritten++;
@@ -173,9 +177,12 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 result.ContactsWritten++;
             }
 
+            var writtenConstraints = new Dictionary<BasisConstraintPlan, BasisConstraintBase>();
             foreach (ResolvedBasisConstraint resolved in constraints)
             {
-                BasisConstraintWriter.Write(resolved, undoName);
+                BasisConstraintBase component = BasisConstraintWriter.Write(resolved, undoName);
+                component.enabled = !resolved.InitiallyDisabled;
+                writtenConstraints.Add(resolved.Plan, component);
                 result.ConstraintsWritten++;
             }
 
@@ -196,7 +203,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
             Dictionary<PlannedAuthoredMotion, BasisAuthoredMotion> motions =
                 WriteAuthoredMotions(plan, roots, target, undoName, result);
 
-            WriteVixxyControls(controls, target, motions, rigs, undoName, result);
+            WriteVixxyControls(controls, target, motions, rigs, writtenConstraints, undoName, result);
             RemoveVrmRuntime(target, undoName, result);
 
             Undo.CollapseUndoOperations(group);
@@ -352,6 +359,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
 
                 ResolvedBasisConstraint resolved = new ResolvedBasisConstraint
                 {
+                    InitiallyDisabled = planned.InitiallyDisabled,
                     Plan = planned.Plan,
                     Host = host.gameObject,
                 };
@@ -495,6 +503,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
             /// <summary>One per activation: the target's transform, or null for a motion or rig slot.</summary>
             public List<Transform> Targets = new List<Transform>();
 
+            public List<Transform> PropertyTargets = new List<Transform>();
             public List<Renderer> Renderers = new List<Renderer>();
         }
 
@@ -537,6 +546,17 @@ namespace yuna0x0.Basis.Convert.Pipeline
                     }
                 }
 
+                foreach (Transform propertyTarget in planned.PropertyTargets)
+                {
+                    if (!TryTranslate(plan, roots, target, null, propertyTarget, out Transform translated))
+                    {
+                        ok = false;
+                        break;
+                    }
+
+                    control.PropertyTargets.Add(translated);
+                }
+
                 foreach (Renderer renderer in planned.SourceRenderers)
                 {
                     if (!ok)
@@ -572,7 +592,9 @@ namespace yuna0x0.Basis.Convert.Pipeline
         private static void WriteVixxyControls(
             List<LocatedVixxyControl> controls, Transform target,
             Dictionary<PlannedAuthoredMotion, BasisAuthoredMotion> motions,
-            Dictionary<PlannedJiggleRig, JiggleRig> rigs, string undoName, ConversionResult result)
+            Dictionary<PlannedJiggleRig, JiggleRig> rigs,
+            Dictionary<BasisConstraintPlan, BasisConstraintBase> constraints,
+            string undoName, ConversionResult result)
         {
             foreach (LocatedVixxyControl control in controls)
             {
@@ -581,6 +603,8 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 {
                     Plan = planned.Plan,
                     Host = targetRootOf(target),
+                    MenuIcon = planned.MenuIcon,
+                    ChoiceIcons = planned.ChoiceIcons,
                 };
 
                 for (int i = 0; i < control.Targets.Count; i++)
@@ -616,34 +640,58 @@ namespace yuna0x0.Basis.Convert.Pipeline
                         ? planned.Plan.Activations[i].Target
                         : VixxyActivationTarget.Object;
 
-                    // A PhysBone switch drives the rig written for it. Left out of the write,
-                    // the control still switches whatever else it holds.
                     if (kind == VixxyActivationTarget.Component)
                     {
+                        VixxyActivationPlan activation = planned.Plan.Activations[i];
                         PlannedJiggleRig rig = i < planned.SourceRigs.Count ? planned.SourceRigs[i] : null;
-                        if (rig != null && rigs.TryGetValue(rig, out JiggleRig component))
+                        Behaviour component = null;
+                        if (rig != null && rigs.TryGetValue(rig, out JiggleRig jiggle))
+                        {
+                            component = jiggle;
+                        }
+                        else if (planned.ConstraintSwitches.TryGetValue(activation, out PlannedConstraint constraint)
+                            && constraints.TryGetValue(constraint.Plan, out BasisConstraintBase written))
+                        {
+                            component = written;
+                        }
+
+                        if (component != null)
                         {
                             component.enabled = StartsOn(planned.Plan, i);
-                            resolved.Targets.Add(component);
                         }
                         else
                         {
-                            resolved.Targets.Add(null);
+                            result.Diagnostics.Add(DiagnosticSeverity.Warning, "apply.switchMissing",
+                                $"'{planned.Plan.MenuName}' omitted a switch on '{activation.Path}' because its component was skipped.");
                         }
 
+                        resolved.Targets.Add(component);
                         continue;
                     }
 
-                    if (kind == VixxyActivationTarget.Renderer)
+                    if (kind == VixxyActivationTarget.Renderer || kind == VixxyActivationTarget.Native)
                     {
-                        resolved.Targets.Add(control.Targets[i].GetComponent<Renderer>());
+                        Component[] matches = control.Targets[i].GetComponents(planned.Plan.Activations[i].BindingType);
+                        resolved.Targets.Add(matches.Length == 1 ? matches[0] : null);
+                        if (matches.Length != 1)
+                        {
+                            result.Diagnostics.Add(DiagnosticSeverity.Warning, "apply.switchMissing",
+                                $"'{planned.Plan.MenuName}' omitted a missing or ambiguous component switch.");
+                        }
                         continue;
                     }
 
                     resolved.Targets.Add(control.Targets[i]);
                 }
 
+                resolved.PropertyTargets.AddRange(control.PropertyTargets);
                 resolved.Renderers.AddRange(control.Renderers);
+                if (!resolved.Targets.Exists(c => c != null) && resolved.Renderers.Count == 0
+                    && resolved.PropertyTargets.Count == 0)
+                {
+                    result.VixxyControlsSkipped++;
+                    continue;
+                }
 
 #if WATARI_HAS_COMMS
                 VixxyWriter.Write(resolved, undoName);

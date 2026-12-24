@@ -30,14 +30,22 @@ bit width override is dropped (`vrcfury.slider.bitWidth`).
 | Object Toggle | Object on or off in each state |
 | BlendShape | Shape value on every skinned mesh that has it, or the one named |
 | Material Property | Float, colour or vector on every renderer, or the one named |
-| Material swap, animation clip, scale, flipbook, FX float, SPS, others | Not rebuilt: `vrcfury.action.dropped` |
+| Scale | Multiplier applied to the instance's local scale on each axis |
+| Animation Clip | [Supported constant values](menu-toggles.md#what-can-be-rebuilt) |
+| Poiyomi flipbook frame and UV tile | Frame number or tile visibility on the named renderer |
+| SCSS shader inventory | Inventory slot switched on and off |
+| Material swap, FX float, SPS and other unsupported actions | Skipped (`vrcfury.action.dropped`) |
 
-Actions resolve against the avatar, as VRCFury resolves them, so a toggle kept in a prefab of its
-own finds the avatar's meshes. The side of a toggle that sets nothing keeps the value the avatar's
-instance carries, prefab overrides included.
+Clip paths resolve from the owner up to the avatar root. A leading slash starts at the
+avatar root. A scale curve on the root multiplies the avatar's scale. Missing clips and
+unsupported animation produce `vrcfury.clip.unresolved` and `vrcfury.clip.unsupported`.
+
+Shader actions require a shader with the corresponding properties on Basis. The report
+lists skipped actions restricted to a platform, local player or remote players under
+`vrcfury.action.condition`.
 
 - A slider toggle becomes a Vixxy slider. The saved flag and default carry over.
-- The menu item is the last segment of the toggle's menu path. Folders are not rebuilt.
+- The menu item keeps the last segment of the path and the enabled icon.
 - A hold button, or a toggle with no menu item, is not rebuilt: `vrcfury.toggle.dropped`.
 - Transitions, separate local states, the security lock and driven parameters are ignored:
   `vrcfury.toggle.animatorOnly`.

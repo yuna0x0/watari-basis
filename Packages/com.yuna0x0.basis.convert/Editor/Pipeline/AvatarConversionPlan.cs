@@ -20,6 +20,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
     /// <summary>One rig the conversion intends to produce, and where it will go.</summary>
     public sealed class PlannedJiggleRig
     {
+        internal bool InitiallyDisabled;
         public JiggleRigPlan Plan;
 
         /// <summary>Whether the conversion will write this one. Cleared from the window.</summary>
@@ -83,6 +84,12 @@ namespace yuna0x0.Basis.Convert.Pipeline
         /// or null for every other kind of activation.
         /// </summary>
         public List<PlannedJiggleRig> SourceRigs = new List<PlannedJiggleRig>();
+        internal Dictionary<VixxyActivationPlan, PlannedConstraint> ConstraintSwitches =
+            new Dictionary<VixxyActivationPlan, PlannedConstraint>();
+
+        public Texture2D MenuIcon;
+        public List<Texture2D> ChoiceIcons = new List<Texture2D>();
+        public List<Transform> PropertyTargets = new List<Transform>();
 
         /// <summary>
         /// Renderers the subjects name, in the same order as the plan's subjects. Blendshapes
@@ -145,6 +152,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
     /// <summary>One Basis constraint the conversion intends to produce, and where it will go.</summary>
     public sealed class PlannedConstraint
     {
+        internal bool InitiallyDisabled;
         public BasisConstraintPlan Plan;
 
         /// <summary>Whether the conversion will write this one. Cleared from the window.</summary>
@@ -233,6 +241,12 @@ namespace yuna0x0.Basis.Convert.Pipeline
         /// <summary>Each read file's resolver, by the file's guid, for references that cross files.</summary>
         public Dictionary<string, PrefabObjectResolver> ResolversByGuid =
             new Dictionary<string, PrefabObjectResolver>();
+
+        internal readonly List<(PlannedJiggleRig rig, IReadOnlyDictionary<long, PlannedJiggleCollider> local)>
+            PendingColliders = new List<(PlannedJiggleRig, IReadOnlyDictionary<long, PlannedJiggleCollider>)>();
+
+        internal readonly Dictionary<(Transform, SourceComponentKind), (PlannedJiggleRig rig, PlannedConstraint constraint)>
+            SwitchTargets = new Dictionary<(Transform, SourceComponentKind), (PlannedJiggleRig, PlannedConstraint)>();
 
         /// <summary>Colliders planned so far, by the file and id that define them.</summary>
         public Dictionary<(string guid, long fileId), PlannedJiggleCollider> ColliderIndex =
@@ -522,7 +536,8 @@ namespace yuna0x0.Basis.Convert.Pipeline
 
             foreach (PlannedJiggleRig rig in Rigs)
             {
-                if (rig.Include && IsIncluded(rig.Source))
+                if (rig.Include && IsIncluded(rig.Source)
+                    && (!rig.InitiallyDisabled || VixxyControls.Exists(c => IsSelected(c) && c.SourceRigs.Contains(rig))))
                 {
                     yield return rig;
                 }
@@ -570,7 +585,9 @@ namespace yuna0x0.Basis.Convert.Pipeline
 
             foreach (PlannedConstraint constraint in Constraints)
             {
-                if (constraint.Include && IsIncluded(constraint.Source))
+                if (constraint.Include && IsIncluded(constraint.Source)
+                    && (!constraint.InitiallyDisabled || VixxyControls.Exists(c =>
+                        IsSelected(c) && c.ConstraintSwitches.ContainsValue(constraint))))
                 {
                     yield return constraint;
                 }
@@ -586,11 +603,27 @@ namespace yuna0x0.Basis.Convert.Pipeline
 
             foreach (PlannedVixxyControl control in VixxyControls)
             {
-                if (control.Include && IsIncluded(control.Source))
+                if (control.Include && IsIncluded(control.Source) && HasSelectedTarget(control))
                 {
                     yield return control;
                 }
             }
+        }
+
+        private bool HasSelectedTarget(PlannedVixxyControl control)
+        {
+            if (control.Plan.Activations.Count == 0 || control.Plan.Subjects.Count > 0
+                || control.Plan.Transforms.Count > 0)
+            {
+                return true;
+            }
+
+            return control.Plan.Activations.Exists(a => a.Target == VixxyActivationTarget.Object
+                    || a.Target == VixxyActivationTarget.Renderer || a.Target == VixxyActivationTarget.Native)
+                || (Options.Motion && control.Motions.Exists(m => m.Include && IsIncluded(m.Source)))
+                || (Options.Physics && control.SourceRigs.Exists(r => r != null && r.Include && IsIncluded(r.Source)))
+                || (Options.Constraints && control.Plan.Activations.Exists(a =>
+                    control.ConstraintSwitches.TryGetValue(a, out PlannedConstraint c) && c.Include && IsIncluded(c.Source)));
         }
 
         public IEnumerable<PlannedAuthoredMotion> SelectedAuthoredMotions()

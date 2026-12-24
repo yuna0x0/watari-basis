@@ -44,7 +44,7 @@ on the case; the usual one is given.
 | `avatar.missing` | Warning | The prefab file the selection points at does not exist. |
 | `avatar.notLoaded` | Warning | The file did not load as a prefab. |
 | `source.severalPrefabs` | Mapped | The avatar is built from several prefabs. Each was read from its own file. |
-| `source.overridesApplied` | Mapped | Property overrides from prefab variants and nested prefab instances were applied before reading. |
+| `source.overridesApplied` | Mapped | Watari applied saved scene, variant or nested prefab overrides before reading. |
 | `source.prefabVariant` | Mapped | The avatar is a prefab variant, so the prefab it inherits from was read as well. |
 | `source.inheritedUnreadable` | Warning | A prefab this one inherits from could not be read, so what it carries was not converted. |
 | `source.modelRead` | Mapped | The prefab was saved from an imported `.vrm` without unpacking, so its components were read from that file. |
@@ -56,7 +56,12 @@ on the case; the usual one is given.
 | `vrcfury.toggle.dropped` | Dropped | A hold button, or a toggle with no menu item that an animator parameter drives. Not rebuilt. |
 | `vrcfury.toggle.animatorOnly` | Approximated | The toggle also had a transition, a separate local state, a security lock or drove another parameter. The control switches its states directly. |
 | `vrcfury.exclusiveTag` | Approximated | Toggles sharing an exclusive tag turned each other off. Vixxy controls are independent. |
-| `vrcfury.action.dropped` | Dropped | Toggle actions a Vixxy control cannot express, by class: material swaps, animation clips, scale, and the rest. |
+| `vrcfury.action.dropped` | Dropped | Unsupported toggle actions, grouped by class. |
+| `vrcfury.action.condition` | Dropped | The action was restricted to certain viewers or build platforms. |
+| `vrcfury.clip.unresolved` | Dropped | Watari could not locate the clip or the object carrying its toggle. |
+| `vrcfury.clip.unsupported` | Dropped | The action clip is empty, time-varying or contains an unsupported binding. |
+| `vrcfury.binding.unresolved` | Dropped | A clip binding could not find a target under the avatar. |
+| `vrcfury.fullController.owner` | Dropped | The binding root for a Full Controller could not be resolved. |
 | `vrcfury.action.unresolved` | Warning | An action names an object, blendshape or renderer that is not on the avatar. That part was left out. |
 | `vrcfury.fullController.assetMissing` | Warning | A Full Controller names a controller, menu or parameter asset that could not be read. |
 | `vrcfury.fullController.untraced` | Dropped | A Full Controller's menu controls traced to no toggle layer in its FX controller. |
@@ -82,7 +87,8 @@ on the case; the usual one is given.
 | `apply.unresolved` | Warning | A rig, contact, constraint, head chop or armature link has no object in the target hierarchy and was skipped. |
 | `apply.removedOnInstance` | Mapped | The object carrying the PhysBone, contact, constraint or head chop was removed from the prefab instance. |
 | `apply.descriptorUnresolved` | Warning | The avatar descriptor has no object in the target hierarchy. |
-| `apply.vixxyUnresolved` | Warning | A control switches an object that is not in the target hierarchy. |
+| `apply.vixxyUnresolved` | Warning | A control has a target outside the destination hierarchy. |
+| `apply.switchMissing` | Warning | The switched component was excluded, missing or ambiguous during conversion. |
 | `apply.motionUnresolved` | Warning | A motion came from a prefab that moved since the scan. |
 | `vrm.runtimeRemoved` | Mapped | UniVRM's runtime drivers were removed from the converted avatar. They rewrote expressions, spring bones and look-at every frame. Undo restores them. |
 
@@ -91,7 +97,7 @@ on the case; the usual one is given.
 | Code | Severity | Meaning |
 |---|---|---|
 | `physbone.unresolved` | Warning | The PhysBone could not be tied to a transform and was skipped. |
-| `physbone.disabled` | Mapped | The component was disabled and simulated nothing. No rig was written. |
+| `physbone.disabled` | Mapped | A disabled PhysBone had no menu switch. Watari skipped the rig. |
 | `physbone.rootUnresolved` | Warning | The Root Transform could not be resolved. The PhysBone was skipped. |
 | `physbone.noChain` | Warning | No bone sits below the root, so the rig has nothing to move. A root meant to be another object reads as this shape. |
 | `physbone.radius.collisionRadius` | Mapped | Radius became collision radius, with its curve. |
@@ -184,7 +190,7 @@ on the case; the usual one is given.
 | `physics.excludedRoot` | Approximated | The root bone was in its own ignore list. The rig keeps the root motionless instead. |
 | `collider.disabled` | Mapped | The collider component was disabled. Rigs that list it get nothing, as on the source. |
 | `collider.transform.unresolved` | Warning | A collider could not be tied to a transform. Rigs referencing it do not collide with it. |
-| `physics.collider.unresolved` | Warning | A referenced collider or collider group was not in the file. |
+| `physics.collider.unresolved` | Warning | The referenced collider or collider group could not be resolved in the scanned sources. |
 | `physics.excludedTransform.unresolved` | Warning | An excluded transform could not be resolved. |
 | `collider.radius.negative` | Warning | A negative radius was clamped to 0. |
 | `collider.global.dropped` | Dropped | The collider was marked global, for other avatars' bones. Basis offers only hands, arms and feet to others, so this one stays local. |
@@ -203,7 +209,7 @@ on the case; the usual one is given.
 | Code | Severity | Meaning |
 |---|---|---|
 | `constraint.unresolved` | Warning | The constraint could not be tied to a transform and was skipped. |
-| `constraint.disabled` | Mapped | The component was disabled and drove nothing. None was written. |
+| `constraint.disabled` | Mapped | A disabled constraint had no menu switch. Watari skipped it. |
 | `constraint.locked` | Mapped | Locked was off. VRChat ignores that in play, so the Basis constraint is locked. |
 | `constraint.retargeted` | Approximated | The constraint drove another transform. It was written onto the transform it drives. |
 | `constraint.noSources` | Warning | The constraint has no sources. It was created anyway. |
@@ -307,8 +313,10 @@ See [Contacts](what-converts/contacts.md) for output modes and filters.
 | `vixxy.builtinGuard` | Approximated | The layer also waited on a VRChat parameter such as `IsLocal`. The control switches whenever it is used. |
 | `vixxy.materialBlock` | Approximated | The control sets material properties on a renderer with several materials. Vixxy sets them per renderer, so all are affected. |
 | `vixxy.targetMissing` | Warning | The control switches an object that is not in this avatar, or its prefab is not where it was scanned. That object was left out. |
-| `vixxy.componentSwitch` | Mapped | The toggle switches PhysBones or renderers on or off. The control drives their jiggle rigs and renderers. |
-| `vixxy.componentSwitch.dropped` | Dropped | The toggle switches a component that is not a converted PhysBone or a renderer. That switch was left out. |
+| `vixxy.componentSwitch` | Mapped | The control switches rigs, constraints or supported Unity components. |
+| `vixxy.componentSwitch.dropped` | Dropped | A switch had no unique supported component at its path. |
+| `vixxy.iconMissing` | Dropped | A menu or choice icon texture could not be found. |
+| `vixxy.transformInvalid` | Dropped | A transform target was missing or a transform value was invalid. |
 | `vixxy.rootActivation` | Warning | The control switches the avatar root, which Vixxy refuses. That object was left out. |
 | `vixxy.overlap` | Warning | Two controls set the same object, blendshape or property. The control used last wins on Basis. |
 | `fx.layersUnread` | Dropped | FX layers nothing read, by name. Only menu-steered layers and layers that play on their own are read. |
@@ -318,7 +326,11 @@ See [Contacts](what-converts/contacts.md) for output modes and filters.
 | `modularAvatar.reactiveMove` | Dropped | Reactive Move requires animator-driven constraints. |
 | `modularAvatar.nativeFT` | Dropped | Native Facial Tracking targets the VRChat descriptor. |
 | `modularAvatar.hierarchy` | Mapped | Modular Avatar components that rearrange the hierarchy or meshes. Left to Modular Avatar, which applies them at Basis build time when installed with the Basis NDMF platform. |
-| `modularAvatar.menus` | Dropped | Modular Avatar menu and animator components. See [Modular Avatar](what-converts/modular-avatar.md). |
+| `modularAvatar.menus` | Warning | Check the [Modular Avatar](what-converts/modular-avatar.md) control list for supported menu actions. |
+| `modularAvatar.shapeDelete` | Dropped | Vixxy cannot undo a mesh deletion. |
+| `modularAvatar.shapeMissing` | Dropped | The Shape Changer target or blendshape is missing. |
+| `modularAvatar.targetMissing` | Dropped | The Object Toggle target could not be resolved. |
+| `modularAvatar.sharedReaction` | Dropped | Shared menu choices are incomplete or use conflicting values. |
 | `modularAvatar.togglesRebuilt` | Mapped | How many Modular Avatar menu toggles became Vixxy controls. |
 | `modularAvatar.vrchatOnly` | Dropped | Modular Avatar components that act on VRChat's own systems. |
 

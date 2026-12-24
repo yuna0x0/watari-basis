@@ -13,12 +13,11 @@ sidebar_position: 7
 - **VRChat raycasts.** Watari does not recreate hit-driven animator parameters.
 - **VRM gaze.** Eye position, range and explicit renderer visibility carry over. Basis drives
   the eye bones. See [VRM](what-converts/vrm.md).
-
 - **A VRM's metadata.** Its title, author and permissions are shown before you convert, and
   Basis has nowhere to keep them.
 - **Two-axis and four-axis puppets.**
 - **Animation that moves or scales something over time.** Only rotation is baked, so a toggle
-  or a layer that animates anything else over time is reported rather than half converted
+  or layer that animates other properties over time is reported
   (`vixxy.notSimple`, `motion.notRotation`). See [Authored motion](what-converts/authored-motion.md).
 - **Expression parameters as a system.** Vixxy controls hold their own state, so there is no
   parameter list to recreate.
@@ -27,9 +26,8 @@ sidebar_position: 7
   clip through motion time, layers that interact. The animator is read to find the constant
   values a menu entry sets, never run. Such layers are named in the report (`fx.layersUnread`,
   `motion.motionTime`).
-- **Overrides made on a scene instance.** A prefab variant's overrides and a nested prefab's
-  overrides are read from their files. A value changed on the instance in the scene, on a
-  component that arrives as a missing script, is not.
+- **Unsaved changes to missing scripts.** Watari reads supported overrides from the saved
+  scene, nested prefabs and variants. Save the scene before scanning.
 
 ## Converted with a caveat
 
@@ -85,9 +83,9 @@ than in a prefab is read from the saved scene file. Things that follow:
   overrides applied to it first, including references that point back into the outer prefab. An
   avatar that keeps its armature clean and puts every component on a prefab of its own reads
   the same as one that does not.
-- **A collider added in the scene and assigned to a PhysBone inside a prefab** is not found:
-  `physics.collider.unresolved`. The other direction, a scene PhysBone naming a prefab collider,
-  is.
+- **PhysBones and colliders can refer across the prefab and scene boundary.** A saved
+  scene can assign its own collider to a prefab PhysBone or use a prefab collider on a
+  scene PhysBone. Missing references produce `physics.collider.unresolved`.
 
 A copy built by VRCFury cannot be read. Convert the original avatar: see
 [VRCFury](what-converts/vrcfury.md).

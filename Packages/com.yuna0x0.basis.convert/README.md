@@ -5,7 +5,9 @@ Watari converts avatars, clothing and accessories in the Unity Editor for
 choose the components to convert and review any settings that need manual work.
 
 Requires the Basis SDK and Jiggle Physics. Add HVR Basis Comms for Vixxy controls.
-Modular Avatar build passes require Modular Avatar, NDMF and HVR Basis NDMF Hook.
+Controls can switch objects, rigs and constraints, set blendshapes and material properties,
+and change local position, rotation and scale. Modular Avatar build passes require Modular
+Avatar, NDMF and HVR Basis NDMF Hook.
 
 ## Convert an avatar
 

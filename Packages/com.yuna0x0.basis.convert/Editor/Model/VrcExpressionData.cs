@@ -43,6 +43,8 @@ namespace yuna0x0.Basis.Convert.Model
         public long SubMenuFileId;
 
         public bool HasIcon;
+        public string IconGuid;
+        public long IconFileId;
     }
 
     public sealed class VrcExpressionMenu

@@ -30,6 +30,8 @@ namespace yuna0x0.Basis.Convert.Sources
     /// <summary>A menu entry Modular Avatar installs into the avatar's expression menu.</summary>
     public sealed class MaMenuItemData
     {
+        public string IconGuid;
+        public long IconFileId;
         public long OwnerGameObjectFileId;
 
         /// <summary>Label. Empty means the object's own name is used.</summary>
@@ -62,6 +64,14 @@ namespace yuna0x0.Basis.Convert.Sources
         public const int ControlTypeToggle = 102;
     }
 
+    public sealed class MaShapeChange
+    {
+        public MaToggledObject Target;
+        public string ShapeName;
+        public float Value;
+        public bool Set;
+    }
+
     /// <summary>One object an Object Toggle switches, and the state it switches it to.</summary>
     public sealed class MaToggledObject
     {
@@ -79,6 +89,7 @@ namespace yuna0x0.Basis.Convert.Sources
     /// </summary>
     public sealed class MaObjectToggleData
     {
+        public List<MaShapeChange> Shapes = new List<MaShapeChange>();
         public long OwnerGameObjectFileId;
 
         /// <summary>True when the component acts on its object being inactive instead.</summary>
@@ -176,6 +187,9 @@ namespace yuna0x0.Basis.Convert.Sources
                 return data;
             }
 
+            UnityYamlBlock fields = UnityYamlBlock.Of(control);
+            data.IconGuid = fields.Guid("icon");
+            data.IconFileId = fields.FileId("icon");
             bool inParameter = false;
 
             foreach (string line in control)
@@ -218,11 +232,6 @@ namespace yuna0x0.Basis.Convert.Sources
             return data;
         }
 
-        /// <summary>
-        /// Reads an Object Toggle's list. Each entry is an object reference by path and the
-        /// state it is switched to, which is the same shape a menu toggle's clip produces.
-        /// </summary>
-        /// <summary>
         private static long FileIdIn(string trimmed)
         {
             int at = trimmed.IndexOf("fileID:");
@@ -233,6 +242,36 @@ namespace yuna0x0.Basis.Convert.Sources
 
             string digits = trimmed.Substring(at + 7).Trim().TrimEnd('}').Trim();
             return long.TryParse(digits, out long id) ? id : 0L;
+        }
+
+        public static MaObjectToggleData ReadShapeChanger(UnityYamlDocument document)
+        {
+            MaObjectToggleData data = new MaObjectToggleData();
+            document.TryGetTopLevelFileIdReference("m_GameObject", out data.OwnerGameObjectFileId);
+            document.TryGetBool("m_inverted", out data.Inverted);
+            if (!document.TryGetTopLevelBlock("m_shapes", out List<string> lines)
+                && !document.TryGetTopLevelBlock("Shapes", out lines))
+            {
+                return data;
+            }
+
+            foreach (UnityYamlBlock shape in UnityYamlBlock.Of(lines).Entries())
+            {
+                UnityYamlBlock target = shape.Child("Object");
+                data.Shapes.Add(new MaShapeChange
+                {
+                    Target = new MaToggledObject
+                    {
+                        Path = UnityYamlValues.DecodeString(target.Text("referencePath")),
+                        TargetObjectFileId = target.FileId("targetObject"),
+                    },
+                    ShapeName = UnityYamlValues.DecodeString(shape.Text("ShapeName")),
+                    Set = shape.Int("ChangeType") == 1,
+                    Value = shape.Float("Value"),
+                });
+            }
+
+            return data;
         }
 
         public static MaObjectToggleData ReadObjectToggle(UnityYamlDocument document)
