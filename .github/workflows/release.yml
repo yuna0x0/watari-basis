@@ -86,6 +86,7 @@ jobs:
       - name: Sign a UPM tarball
         if: steps.signing.outputs.enabled == 'true'
         env:
+          ZIP_NAME: ${{ steps.package.outputs.name }}-${{ steps.package.outputs.version }}.zip
           UPM_SERVICE_ACCOUNT_KEY_ID: ${{ secrets.UPM_SERVICE_ACCOUNT_KEY_ID }}
           UPM_SERVICE_ACCOUNT_KEY_SECRET: ${{ secrets.UPM_SERVICE_ACCOUNT_KEY_SECRET }}
           UPM_ORG_ID: ${{ secrets.UPM_ORG_ID }}
@@ -97,11 +98,19 @@ jobs:
           export PATH="$HOME/.upm/bin:$PATH"
           command -v upm
           upm --version
-          mkdir -p dist
-          upm pack "$PACKAGE_PATH" --organization-id "$UPM_ORG_ID" --destination dist
+          # Sign the same files shipped to VPM. The source tree also contains the test suite.
+          staging="$(mktemp -d)/$PACKAGE_PATH"
+          mkdir -p "$staging" dist
+          unzip -q "$ZIP_NAME" -d "$staging"
+          upm pack "$staging" --organization-id "$UPM_ORG_ID" --destination dist
           tarball=$(ls dist/*.tgz)
-          if ! tar -tzf "$tarball" | grep -q 'package/.attestation.p7m'; then
+          tar -tzf "$tarball" > tarball-files.txt
+          if ! grep -Fxq 'package/.attestation.p7m' tarball-files.txt; then
             echo "The tarball carries no attestation." >&2
+            exit 1
+          fi
+          if grep -Eq '^package/Tests(/|\.meta$|$)' tarball-files.txt; then
+            echo "The tarball contains tests." >&2
             exit 1
           fi
 
