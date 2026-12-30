@@ -622,10 +622,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
                             && motions.TryGetValue(planned.Motions[motionIndex],
                                 out BasisAuthoredMotion component))
                         {
-                            // A switched motion starts in whichever state the control's default
-                            // choice puts it, so the avatar looks right before anything is
-                            // touched. Vixxy sets it again when the control initialises.
-                            component.enabled = StartsOn(planned.Plan, i);
+                            component.enabled = StartsOn(planned.Plan, i, component.enabled);
 
                             resolved.Targets.Add(component);
                         }
@@ -658,7 +655,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
 
                         if (component != null)
                         {
-                            component.enabled = StartsOn(planned.Plan, i);
+                            component.enabled = StartsOn(planned.Plan, i, component.enabled);
                         }
                         else
                         {
@@ -761,8 +758,12 @@ namespace yuna0x0.Basis.Convert.Pipeline
         /// a value rather than an index, matched against the choices' own values the way Vixxy
         /// matches it; an avatar declaring a default no choice carries starts at the first.
         /// </summary>
-        private static bool StartsOn(VixxyControlPlan plan, int activation)
+        private static bool StartsOn(VixxyControlPlan plan, int activation, bool authored)
         {
+#if WATARI_LAYERED_COMMS
+            // Comms captures the fallback for transparent choices at registration.
+            if (!plan.IsSlider && !plan.Activations[activation].AllChoicesSet) return authored;
+#endif
             bool[] choices = plan.Activations[activation].Choices;
             int start = 0;
 

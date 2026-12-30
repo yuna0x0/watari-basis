@@ -207,12 +207,13 @@ MonoBehaviour:
   GlobalWeight: 1
   TargetTransform: {fileID: 0}
   Sources:
-    sources:
-    - SourceTransform: {fileID: 200001}
+    source0:
+      SourceTransform: {fileID: 200001}
       Weight: 1
       ParentPositionOffset: {x: 0, y: 0, z: 0}
       ParentRotationOffset: {x: 0, y: 0, z: 0}
-    - SourceTransform: {fileID: 0}
+    source1:
+      SourceTransform: {fileID: 0}
       Weight: 0
       ParentPositionOffset: {x: 0, y: 0, z: 0}
       ParentRotationOffset: {x: 0, y: 0, z: 0}

@@ -26,9 +26,17 @@ including animator logic that cannot be represented by a control or a baked clip
 
 ## Install in a Basis project
 
-Use a [compatible Basis checkout](https://yuna0x0.github.io/watari-basis/docs/versions) and the
-editor in its `ProjectSettings/ProjectVersion.txt`. HVR Basis Comms and the HVR NDMF Hook are
-separate packages. Install them for Vixxy controls and Modular Avatar build passes respectively.
+Use a [compatible Basis project](https://yuna0x0.github.io/watari-basis/docs/versions) and the
+editor in its `ProjectSettings/ProjectVersion.txt`. In [Basis Package Manager](https://github.com/BasisVR/BasisPackageManager),
+install Watari from the [registry](https://basisvr.org/packages/).
+
+```sh
+basispm --project MyAvatar install-package com.yuna0x0.basis.convert
+```
+
+Replace `MyAvatar` with the project path. The Basis Labs preset includes HVR Basis Comms
+for Vixxy controls, Freehand Menu and the HVR Basis NDMF Hook for avatar builds.
+Comms 1.x support requires Watari 0.15.0 or later.
 
 For the current development version, use this Git URL in Unity Package Manager.
 
@@ -36,8 +44,8 @@ For the current development version, use this Git URL in Unity Package Manager.
 https://github.com/yuna0x0/watari-basis.git?path=/Packages/com.yuna0x0.basis.convert
 ```
 
-For a published version, see the [installation guide](https://yuna0x0.github.io/watari-basis/docs/installation)
-for VPM, OpenUPM and manual installation.
+The [installation guide](https://yuna0x0.github.io/watari-basis/docs/installation)
+covers optional packages, VPM, OpenUPM and manual installation.
 
 ## Convert an avatar
 

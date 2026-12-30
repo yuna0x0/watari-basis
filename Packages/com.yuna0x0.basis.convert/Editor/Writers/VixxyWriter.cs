@@ -101,7 +101,9 @@ namespace yuna0x0.Basis.Convert.Writers
                 SerializedProperty entry = activations.GetArrayElementAtIndex(written);
                 entry.FindPropertyRelative("component").objectReferenceValue = target;
 
-                bool[] states = plan.Activations[i].Choices;
+                var activation = plan.Activations[i];
+                bool[] states = activation.Choices;
+                WriteOpacity(entry, plan, c => activation.Set[c]);
                 SerializedProperty choices = entry.FindPropertyRelative("choices");
                 choices.arraySize = states.Length;
                 for (int c = 0; c < states.Length; c++)
@@ -167,6 +169,7 @@ namespace yuna0x0.Basis.Convert.Writers
                         propertyName = shape.ShapeName,
                     };
 
+                    WriteOpacity(entry, control.Plan, c => shape.Set[c]);
                     SerializedProperty choices = entry.FindPropertyRelative("choices");
                     choices.arraySize = shape.Choices.Length;
                     for (int c = 0; c < shape.Choices.Length; c++)
@@ -177,8 +180,9 @@ namespace yuna0x0.Basis.Convert.Writers
 
                 foreach (VixxyMaterialPropertyPlan property in planned[i].MaterialProperties)
                 {
-                    WriteMaterialProperty(properties.GetArrayElementAtIndex(slot++),
-                        planned[i].RendererTypeName, property);
+                    SerializedProperty entry = properties.GetArrayElementAtIndex(slot++);
+                    WriteMaterialProperty(entry, planned[i].RendererTypeName, property);
+                    WriteOpacity(entry, control.Plan, c => System.Array.IndexOf(property.Set[c], true) >= 0);
                 }
 
                 written++;
@@ -198,6 +202,7 @@ namespace yuna0x0.Basis.Convert.Writers
                 value.propertyName = property.Property;
                 SerializedProperty entry = properties.GetArrayElementAtIndex(0);
                 entry.managedReferenceValue = value;
+                WriteOpacity(entry, control.Plan, c => property.Channels == null || property.Channels[c] != null);
                 SerializedProperty choices = entry.FindPropertyRelative("choices");
                 choices.arraySize = property.Choices.Length;
                 for (int c = 0; c < property.Choices.Length; c++)
@@ -207,6 +212,23 @@ namespace yuna0x0.Basis.Convert.Writers
             }
 
             subjects.arraySize = written;
+        }
+
+        // A discrete choice with no binding leaves lower layers visible. Sliders interpolate
+        // between the two resolved values, including any endpoint filled from the avatar.
+        private static void WriteOpacity(SerializedProperty entry, VixxyControlPlan plan,
+            System.Func<int, bool> isBound)
+        {
+#if WATARI_LAYERED_COMMS
+            if (plan.IsSlider) return;
+
+            SerializedProperty opacity = entry.FindPropertyRelative("opacities");
+            opacity.arraySize = plan.ChoiceCount;
+            for (int i = 0; i < plan.ChoiceCount; i++)
+            {
+                opacity.GetArrayElementAtIndex(i).floatValue = isBound(i) ? 1f : 0f;
+            }
+#endif
         }
 
         private static SerializedProperty Subject(SerializedProperty subjects, int index, GameObject target)

@@ -301,24 +301,25 @@ See [Contacts](what-converts/contacts.md) for output modes and filters.
 | `expressions.assetNotText` | Warning | The menu or parameters sit in a file stored in binary form. VRCFury saves a built copy's menus that way, and only its own project can save the file again. |
 | `expressions.assetUnread` | Warning | The file is text but holds no menu or parameters at the file id the descriptor names. |
 | `vixxy.packageMissing` | Dropped | [Install HVR Basis Comms](installation.md) to write controls and their switched motions. |
-| `vixxy.unsupportedVersion` | Warning | Comms 1.x or later is installed. Watari skips controls and their switched motions. |
+| `vixxy.unsupportedVersion` | Warning | The installed Comms version is outside the [supported range](versions.md). Watari skips controls and switched motions. |
 | `vixxy.rebuilt` | Mapped | The count of menu toggles rebuilt as Vixxy controls, each with a menu item. |
 | `vixxy.address` | Mapped | Controls carry their parameter name as the Vixxy address, so an OSC float sent to `/avatar/parameters/<name>` drives them. |
 | `vixxy.sharedParameter` | Mapped | Parameters that drive more than one control, with the count for each. One value moves all of them. |
-| `vixxy.notSimple` | Dropped | The toggle animates over time or drives something a Vixxy control cannot hold. |
+| `vixxy.notSimple` | Dropped | The toggle uses animation or bindings Watari cannot convert. |
 | `vixxy.nothingToSwitch` | Dropped | The toggle switched nothing that exists on this avatar. |
 | `vixxy.values.normalized` | Mapped | A two-state control used a value other than 1. It was written as 0 and 1 so Basis presents a toggle. |
 | `vixxy.commsMissing` | Warning | No HVR Avatar Comms on the avatar. Vixxy controls initialise through it; add the HVR.Networking prefab. |
+| `vixxy.componentCondition` | Warning | An HVR Component Condition on the avatar root can override every converted control. |
 | `vixxy.puppetEnds` | Approximated | A radial puppet blended through motions between its ends. A slider interpolates in a straight line. |
 | `vixxy.builtinGuard` | Approximated | The layer also waited on a VRChat parameter such as `IsLocal`. The control switches whenever it is used. |
-| `vixxy.materialBlock` | Approximated | The control sets material properties on a renderer with several materials. Vixxy sets them per renderer, so all are affected. |
+| `vixxy.materialBlock` | Approximated | A shader property affects every material slot on the renderer that uses it. |
 | `vixxy.targetMissing` | Warning | The control switches an object that is not in this avatar, or its prefab is not where it was scanned. That object was left out. |
 | `vixxy.componentSwitch` | Mapped | The control switches rigs, constraints or supported Unity components. |
 | `vixxy.componentSwitch.dropped` | Dropped | A switch had no unique supported component at its path. |
 | `vixxy.iconMissing` | Dropped | A menu or choice icon texture could not be found. |
 | `vixxy.transformInvalid` | Dropped | A transform target was missing or a transform value was invalid. |
 | `vixxy.rootActivation` | Warning | The control switches the avatar root, which Vixxy refuses. That object was left out. |
-| `vixxy.overlap` | Warning | Two controls set the same object, blendshape or property. The control used last wins on Basis. |
+| `vixxy.overlap` | Warning | Multiple controls set the same property. [Priority](what-converts/menu-toggles.md#overlapping-controls) depends on the Comms version. |
 | `fx.layersUnread` | Dropped | FX layers nothing read, by name. Only menu-steered layers and layers that play on their own are read. |
 | `fx.controllerMissing` | Warning | The FX controller the descriptor names is not in the project, so nothing was traced. Same cause and fix as `expressions.assetMissing`. |
 | `vixxy.rendererMissing` | Warning | The control sets a renderer or blendshape that is not in this avatar. |

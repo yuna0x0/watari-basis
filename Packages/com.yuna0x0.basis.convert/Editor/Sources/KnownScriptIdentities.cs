@@ -87,9 +87,7 @@ namespace yuna0x0.Basis.Convert.Sources
         MaFloorAdjuster,
         MaWorldScaleObject,
         MaPlatformFilter,
-        // Mesh Cutter's vertex filters, and an editor-only helper for moving objects without
-        // their children. Read from Modular Avatar 1.20.1's own .meta files. All of this is
-        // mesh and hierarchy work Modular Avatar does on Basis as well.
+        // Modular Avatar handles Mesh Cutter filters and independent moves on Basis.
         MaVertexFilterByAxis,
         MaVertexFilterByBone,
         MaVertexFilterByMask,

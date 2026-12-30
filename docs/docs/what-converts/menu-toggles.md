@@ -12,8 +12,8 @@ Install [HVR Basis Comms](../installation.md) before converting controls. Add `H
 to the avatar for control initialization. If the package is absent, the scan still lists the
 controls. Switched motions stay with their controls, and independent motions remain available.
 
-The [tested version](../versions.md) supports material properties. Material swaps, layered
-opacity, component conditions and mesh region switches are outside this conversion path.
+Watari converts shader properties. It skips material swaps and does not create mesh region
+switches or HVR Component Conditions.
 
 ## How a toggle is found
 
@@ -43,13 +43,25 @@ Watari skips a layer if one parameter value can select two different states.
 | Shader property | A float, colour or vector, including individual channels |
 | Available menu and choice icons | Texture references on the menu item and choices |
 
-A missing value or axis keeps the value on the scanned instance. A disabled PhysBone or
-constraint is included only when a selected control can enable it. Deselecting the only
-target of a control also excludes the control.
+A disabled PhysBone or constraint is included only when a selected control can enable it.
+Deselecting the only target of a control also excludes the control.
 
 Script switches require a saved text clip with an identifiable script reference. Watari
 matches the component on the original owner even when a constraint drives a different
 transform. A missing or ambiguous component produces `vixxy.componentSwitch.dropped`.
+
+## Overlapping controls
+
+Watari reports `vixxy.overlap` when several controls set the same property. On Comms 1.x,
+a toggle or selector choice that leaves a property unset is transparent for that property.
+The next layer supplies the value. If no layer sets it, Basis restores the initial value.
+
+Layers with a transparent choice take priority over fully opaque layers. Within each group,
+the first control in hierarchy order wins. Controls on the same object use component order.
+An HVR Component Condition on the avatar root can override converted controls.
+
+Comms 0.x uses the last control applied. Missing values on 0.x, missing axes and slider
+endpoints use the values on the scanned instance.
 
 ## Controls with more than two states
 

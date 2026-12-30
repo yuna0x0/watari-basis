@@ -3,7 +3,15 @@ using System.Linq;
 using System.Reflection;
 using Basis.Scripts.BasisSdk.Constraints;
 #if WATARI_HAS_COMMS
+using Basis.Scripts.BasisSdk;
+using HVR.Basis.Comms;
 using HVR.Vixxy;
+#endif
+#if WATARI_LAYERED_COMMS
+using Basis.Scripts.LayeredControl;
+#endif
+#if WATARI_TEST_MA && WATARI_TEST_NDMF && WATARI_TEST_BASIS_HOOK && WATARI_HAS_COMMS
+using nadena.dev.modular_avatar.core;
 #endif
 using NUnit.Framework;
 using UnityEditor;
@@ -162,12 +170,21 @@ namespace yuna0x0.Basis.Convert.Tests
         }
 
 #if WATARI_TEST_MA && WATARI_TEST_NDMF && WATARI_TEST_BASIS_HOOK && WATARI_HAS_COMMS
-        [Test]
-        public void ShapeControlRestoresTheInstanceWeightAfterTheBasisBuild()
+        [TestCase(false)]
+#if WATARI_LAYERED_COMMS
+        [TestCase(true)]
+#endif
+        public void ShapeControlRestoresTheUnderlyingWeightAfterTheBasisBuild(bool withExpression)
         {
             var plan = WithShape("m_shapes", false, 1);
+            Assert.That(plan.ToggleDiagnostics.HasCode("vixxy.overlap"), Is.True);
+            plan.VixxyControls.Single(c => c.Plan.Parameter == "Expression").Include = withExpression;
             AvatarConverter.Apply(plan, _root);
             PrefabUtility.UnpackPrefabInstance(_root, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            int controls = _root.GetComponentsInChildren<HVRVixxyControl>(true).Length;
+            int items = _root.GetComponentsInChildren<HVRVixxyMenuItem>(true).Length;
+            Assert.That(_root.GetComponentsInChildren<ModularAvatarObjectToggle>(true), Has.Length.EqualTo(1));
+            Assert.That(_root.GetComponentsInChildren<ModularAvatarShapeChanger>(true), Has.Length.EqualTo(1));
             var hook = System.Type.GetType("HVR.Basis.NDMF.BasisNDMFBuildHook, HVR.Basis.NDMF", true);
             using (new nadena.dev.ndmf.OverrideTemporaryDirectoryScope(null))
             {
@@ -175,14 +192,34 @@ namespace yuna0x0.Basis.Convert.Tests
                     .Invoke(null, new object[] {_root});
             }
 
+            Assert.That(_root.GetComponentsInChildren<HVRVixxyControl>(true), Has.Length.EqualTo(controls));
+            Assert.That(_root.GetComponentsInChildren<HVRVixxyMenuItem>(true), Has.Length.EqualTo(items));
+            Assert.That(_root.GetComponentsInChildren<ModularAvatarObjectToggle>(true), Is.Empty);
+            Assert.That(_root.GetComponentsInChildren<ModularAvatarShapeChanger>(true), Is.Empty);
             var control = _root.GetComponents<HVRVixxyControl>().Single(c =>
                 new SerializedObject(c).FindProperty("address.path").stringValue == "Scarf");
             var face = _root.transform.Find("Face").GetComponent<SkinnedMeshRenderer>();
             int index = face.sharedMesh.GetBlendShapeIndex("BrowUp");
+            Assert.That(face.GetBlendShapeWeight(index), Is.EqualTo(12f));
+            if (withExpression)
+            {
+                var expression = _root.GetComponents<HVRVixxyControl>().Single(c => c != control);
+                Material original = face.sharedMaterial;
+                // Basis instances renderer.materials at runtime and releases them on destruction.
+                UnityEngine.TestTools.LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex(
+                    @"^Instantiating material due to calling renderer\.material during edit mode\."));
+                Actuate(expression, 2f);
+                Assert.That(face.GetBlendShapeWeight(index), Is.EqualTo(75f));
+                Assert.That(face.sharedMaterial, Is.Not.SameAs(original));
+                Assert.That(face.sharedMaterial.GetColor("_EmissionColor"), Is.EqualTo(Color.red));
+                Assert.That(original.GetColor("_EmissionColor"), Is.EqualTo(Color.black));
+            }
             Actuate(control, 1f);
             Assert.That(face.GetBlendShapeWeight(index), Is.EqualTo(48f));
+            Assert.That(_root.transform.Find("HairRoot").gameObject.activeSelf, Is.False);
             Actuate(control, 0f);
-            Assert.That(face.GetBlendShapeWeight(index), Is.EqualTo(12f));
+            Assert.That(face.GetBlendShapeWeight(index), Is.EqualTo(withExpression ? 75f : 12f));
+            Assert.That(_root.transform.Find("HairRoot").gameObject.activeSelf, Is.True);
         }
 #endif
 
@@ -268,6 +305,34 @@ namespace yuna0x0.Basis.Convert.Tests
             Assert.That(plan.AllDiagnostics().HasCode("vrcfury.clip.unsupported"), Is.True);
             Assert.That(Action(plan).Plan.Transforms.Single().Path, Is.EqualTo("Body"));
         }
+
+#if WATARI_LAYERED_COMMS
+        [Test]
+        public void ASliderInterpolatesFromTheAuthoredValue()
+        {
+            AnimationClip clip = new AnimationClip();
+            Curve(clip, "Tail", "m_LocalPosition.x", 5f);
+            WithActions(SaveClip(clip));
+            Transform tail = _root.transform.Find("Tail");
+            tail.localPosition = new Vector3(3, 2, 1);
+            var plan = AvatarConversionPlanner.Plan(_root);
+            Action(plan).Plan.IsSlider = true;
+            plan.Options.Motion = false;
+            AvatarConverter.Apply(plan, _root);
+            Actuate(Control(), 0.5f);
+            Assert.That(tail.localPosition, Is.EqualTo(new Vector3(4, 2, 1)));
+        }
+
+        [Test]
+        public void OnlyRootConditionsCanOverrideConvertedControls()
+        {
+            WithShape("m_shapes", false, 1);
+            _root.transform.Find("Face").gameObject.AddComponent<HVRComponentCondition>();
+            Assert.That(AvatarConversionPlanner.Plan(_root).ToggleDiagnostics.HasCode("vixxy.componentCondition"), Is.False);
+            _root.AddComponent<HVRComponentCondition>().enabled = false;
+            Assert.That(AvatarConversionPlanner.Plan(_root).ToggleDiagnostics.HasCode("vixxy.componentCondition"), Is.True);
+        }
+#endif
 
         [TestCase(1)]
         [TestCase(2)]
@@ -381,11 +446,16 @@ namespace yuna0x0.Basis.Convert.Tests
             Assert.That(plan.SelectedRigCount, Is.Zero);
             action.Include = true;
 #if WATARI_HAS_COMMS
+#if WATARI_LAYERED_COMMS
+            action.Plan.DefaultValue = 1;
+#endif
             plan.Options.Motion = false;
             var rig = AvatarConverter.Apply(plan, _root).Written.Single();
             Assert.That(rig.enabled, Is.False);
             Actuate(Control(), 1);
             Assert.That(rig.enabled, Is.True);
+            Actuate(Control(), 0);
+            Assert.That(rig.enabled, Is.False);
 #endif
         }
 
@@ -411,17 +481,43 @@ namespace yuna0x0.Basis.Convert.Tests
         }
 
 #if WATARI_HAS_COMMS
+        private const string NetworkingPath = "Packages/dev.hai-vr.basis.comms/Prefabs/HVR.Networking.prefab";
+
+        [Test]
+        public void NetworkingAddedToTheInstanceSatisfiesTheCommsCheck()
+        {
+            var plan = WithShape("m_shapes", false, 1);
+            Assert.That(plan.ToggleDiagnostics.HasCode("vixxy.commsMissing"), Is.True);
+            Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(NetworkingPath), _root.transform);
+            var rescanned = AvatarConversionPlanner.Plan(_root);
+            Assert.That(rescanned.VixxyControls, Is.Not.Empty);
+            Assert.That(rescanned.ToggleDiagnostics.HasCode("vixxy.commsMissing"), Is.False);
+        }
+
         private HVRVixxyControl Control() => _root.GetComponents<HVRVixxyControl>()
             .Single(c => new SerializedObject(c).FindProperty("address.path").stringValue.StartsWith("VF/Action#"));
 
         internal static void Actuate(HVRVixxyControl control, float value)
         {
-            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-            var type = typeof(HVRVixxyControl);
-            type.GetField("ActualNumberOfChoices", flags).SetValue(control, control.choices.Length);
-            type.GetMethod("BakeControlSubjectsAndActivationsForRuntime", flags).Invoke(control, null);
-            type.GetField("_actuatedValue", flags).SetValue(control, value);
-            control.Actuate();
+            var avatar = control.GetComponentInParent<BasisAvatar>();
+            var orchestrator = avatar.GetComponentInChildren<HVRVixxyOrchestrator>(true);
+            if (orchestrator == null)
+            {
+                var networking = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(NetworkingPath), avatar.transform);
+                var comms = networking.GetComponent("HVRAvatarComms");
+                comms.GetType().GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(comms, null);
+                avatar.NotifyAvatarReady(false);
+                orchestrator = avatar.GetComponentInChildren<HVRVixxyOrchestrator>(true);
+                orchestrator.Simulate();
+                orchestrator.Apply();
+            }
+
+            orchestrator.VariableStore.Submit(HVRAddress.AddressToId(control.CalculateAddress()), value);
+            orchestrator.Simulate();
+            orchestrator.Apply();
+#if WATARI_LAYERED_COMMS
+            avatar.GetComponent<BasisLayeredControl>().Apply();
+#endif
         }
 
         [Test]

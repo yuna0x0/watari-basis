@@ -128,8 +128,7 @@ namespace yuna0x0.Basis.Convert.Sources
                 return effects;
             }
 
-            // Material swaps and other object references are curves too, of a kind a Vixxy
-            // control cannot hold. GetCurveBindings does not list them.
+            // GetCurveBindings omits object references, including material swaps.
             effects.OtherCurves += AnimationUtility.GetObjectReferenceCurveBindings(clip).Length;
 
             HashSet<string> scriptPaths = null;
@@ -327,8 +326,7 @@ namespace yuna0x0.Basis.Convert.Sources
         /// A binding of the form `material._Name`, or `material._Name.r` for one channel of a
         /// colour or vector.
         /// <para>
-        /// Vixxy applies these through a MaterialPropertyBlock, which only renderers have, so a
-        /// binding naming anything else is not one of these however it is spelled.
+        /// Only renderer bindings describe shader properties.
         /// </para>
         /// </summary>
         private static bool TryReadMaterialProperty(

@@ -35,8 +35,7 @@ namespace yuna0x0.Basis.Convert.Mapping
                     || choice.Effects.AnimatedCurves > choice.Effects.AnimatedRotationCurves)
                 {
                     plan.Diagnostics.Add(DiagnosticSeverity.Dropped, "vixxy.notSimple",
-                        $"'{toggle.MenuName}' animates over time or drives something a Vixxy "
-                        + "control cannot hold. Rebuild it by hand.");
+                        $"'{toggle.MenuName}' uses animation or bindings Watari cannot convert.");
                     return plan;
                 }
             }
@@ -335,8 +334,7 @@ namespace yuna0x0.Basis.Convert.Mapping
         }
 
         /// <summary>
-        /// Material properties become subjects too, holding one property each. Vixxy applies
-        /// them through a MaterialPropertyBlock, so the property name is the shader's own.
+        /// A renderer subject uses the shader's property names.
         /// <para>
         /// A clip sets one channel of a colour at a time, `material._Color.r` and its siblings,
         /// so the channels are gathered back into one property here. Which channels each side of

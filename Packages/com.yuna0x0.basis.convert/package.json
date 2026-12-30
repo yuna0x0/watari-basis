@@ -1,9 +1,12 @@
 {
   "name": "com.yuna0x0.basis.convert",
   "displayName": "Watari (Converter for Basis)",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "Converts VRChat, VRM and Dynamic Bone components on an avatar into their Basis equivalents: jiggle physics, contacts, constraints, avatar settings, authored motion and optional HVR Vixxy controls.",
   "unity": "6000.7",
+  "basis": {
+    "from": "2026-11-16"
+  },
   "author": {
     "name": "yuna0x0",
     "url": "https://github.com/yuna0x0"

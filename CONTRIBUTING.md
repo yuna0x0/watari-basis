@@ -7,12 +7,12 @@ editor listed in `ProjectSettings/ProjectVersion.txt`. Check the [tested revisio
 Watari references the Basis SDK and Jiggle Physics.
 
 For the full suite, install the [optional packages](docs/docs/installation.md#project-requirements)
-and both UniVRM formats. The `WATARI_HAS_COMMS` version define enables the Vixxy writer and its
-integration tests.
+and both UniVRM formats. `WATARI_HAS_COMMS` enables the writer and integration tests from
+Comms 0.0.1 up to 2.0.0 exclusive. `WATARI_LAYERED_COMMS` enables layered properties on 1.x.
 
 With Modular Avatar, NDMF and the HVR Basis NDMF Hook installed, the suite builds a converted
-avatar in memory. It checks the accessory's attachment and first-person visibility after the
-build. Run the suite in a second project without those packages or Comms to check that
+avatar in memory. It checks attachment, first-person visibility, menu ownership and control
+values after the build. Run the suite in a second project without those packages or Comms to check that
 standalone motion still works and the report identifies missing build support.
 
 Develop this repository separately and link the package into that project, so the two stay
@@ -39,6 +39,10 @@ A passing run is not by itself proof that the code compiled. When a script in th
 to compile, the editor keeps the last assemblies that did, and the run reports those tests as
 passing. Check the project's `Logs/Editor.log` for `error CS` before believing a pass, and delete
 the results file first so a stale one cannot be read as a fresh one.
+
+After a package reimport, check `Tests/Editor/Fixtures/BinaryPrefab.prefab` if the binary
+asset tests fail. Unity can rewrite it as YAML. Restore the original binary fixture before
+rerunning the suite.
 
 After a Basis sync or a source package upgrade passes the suite, update `docs/docs/versions.md`:
 the upstream commit id and date for Basis, the version for a source package, and

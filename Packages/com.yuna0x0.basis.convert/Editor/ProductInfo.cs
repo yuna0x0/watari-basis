@@ -23,7 +23,7 @@ namespace yuna0x0.Basis.Convert
         /// </summary>
         public const string CheckedAgainst =
             "VRChat SDK 3.10.7, UniVRM 0.131.5, Dynamic Bone 1.3.4, "
-            + "Modular Avatar 1.20.1, NDMF 1.15.4, VRCFury 1.1564.0";
+            + "Modular Avatar 1.20.2, NDMF 1.15.4, VRCFury 1.1565.0";
 
         /// <summary>The package version, from its manifest.</summary>
         public static string Version =>

@@ -6,23 +6,25 @@ sidebar_position: 2
 
 ## Project requirements
 
-Open the `Basis` subfolder of a [Basis checkout](https://github.com/BasisVR/Basis)
-in the Unity editor named in `ProjectSettings/ProjectVersion.txt`. Check the
-[revision and package versions](versions.md) before installing. Different Basis releases can
-report the same SDK version, `0.0.1`. Watari needs the contact and first-person renderer APIs.
+Use a Basis content project or the `Basis` subfolder of a [framework checkout](https://github.com/BasisVR/Basis).
+Open the project in the Unity editor named in `ProjectSettings/ProjectVersion.txt`.
+Check the [tested revision](versions.md) for the contact and first-person renderer APIs.
 
 The Basis SDK and Jiggle Physics are required. Add optional packages for the features you use.
 
 | Feature | Additional setup |
 | --- | --- |
 | Vixxy controls and contact parameters | [HVR Basis Comms](https://github.com/BasisVR/HVRBasisComms) in the project and `HVR.Networking` on the avatar |
-| Freehand menu | [HVR Basis Freehand Menu](https://github.com/BasisVR/HVRBasisFreehandMenu) |
+| Freehand menu | Comms and [HVR Basis Freehand Menu](https://github.com/BasisVR/HVRBasisFreehandMenu) |
 | Modular Avatar hierarchy and mesh passes | Modular Avatar, NDMF, its Harmony dependency and [HVR Basis NDMF Hook](https://github.com/BasisVR/HVRBasisNDMF) |
 | Importing a raw `.vrm` for editing | [UniVRM](what-converts/vrm.md) |
 
-The [Basis Labs preset](https://github.com/BasisVR/Basis/blob/developer/Basis/bpm-presets/basis-labs.json)
-lists the HVR packages. Without Comms, Watari still scans menu controls and reports
-`vixxy.packageMissing`. Other targets remain available.
+The [Basis Labs preset](https://github.com/BasisVR/basisvr.github.io/blob/main/packages/packagelists.json)
+includes all three HVR packages. Modular Avatar and NDMF install separately.
+Without Comms, Watari still scans controls and reports `vixxy.packageMissing`.
+
+Comms 1.0.3 and Freehand Menu 1.0.3 require a Basis revision dated 2026-12-29 or later.
+Use Watari 0.15.0 or later for controls and switched motions with Comms 1.x.
 
 :::danger Do not install the VRChat SDK into a Basis project
 
@@ -36,8 +38,31 @@ and layers 6 to 11 for its player, avatar and interaction handling, so this brea
 ## Choose an installation method
 
 Use one method per project. [Git URL](#git-url) tracks development unless pinned.
-[VPM](#vpm), [OpenUPM](#openupm) and [manual packages](#manual) install published versions.
-Features listed under **Unreleased** in the changelog require the development version.
+The other methods below install published versions. Changes under **Unreleased** require
+the development version.
+
+## Basis Package Manager
+
+[Basis Package Manager](https://github.com/BasisVR/BasisPackageManager) lists Watari in the
+[Basis registry](https://basisvr.org/packages/). To create a new avatar project, run
+
+```sh
+basispm init-project MyAvatar --content
+```
+
+For an existing project, use its path in place of `MyAvatar`. Install Watari with
+
+```sh
+basispm --project MyAvatar install-package com.yuna0x0.basis.convert
+```
+
+For projects without the Basis Labs preset, install the HVR packages needed for each feature.
+
+```sh
+basispm --project MyAvatar install-package dev.hai-vr.basis.comms
+basispm --project MyAvatar install-package dev.hai-vr.basis.freehand-menu
+basispm --project MyAvatar install-package dev.hai-vr.basis.ndmf
+```
 
 ## VPM
 

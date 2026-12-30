@@ -1,14 +1,27 @@
 using NUnit.Framework;
+#if WATARI_TEST_MA
+using UnityEditor;
+#endif
 using yuna0x0.Basis.Convert.Sources;
 
 namespace yuna0x0.Basis.Convert.Tests
 {
-    /// <summary>
-    /// Every component Modular Avatar 1.20.1 ships is named, so none of them comes back as an
-    /// unknown script. The guids are the ones in its .meta files.
-    /// </summary>
     public class ModularAvatarIdentityTests
     {
+#if WATARI_TEST_MA
+        [TestCase("ModularAvatarMergeArmature", SourceComponentKind.MaMergeArmature)]
+        [TestCase("ModularAvatarMenuItem", SourceComponentKind.MaMenuItem)]
+        [TestCase("ReactiveObjects/ModularAvatarObjectToggle", SourceComponentKind.MaObjectToggle)]
+        [TestCase("ReactiveObjects/ModularAvatarShapeChanger", SourceComponentKind.MaShapeChanger)]
+        public void InstalledScriptsResolveToTheirSourceComponents(string script, SourceComponentKind expected)
+        {
+            string path = $"Packages/nadena.dev.modular-avatar/Runtime/{script}.cs";
+            string guid = AssetDatabase.AssetPathToGUID(path);
+            Assert.That(guid, Is.Not.Empty, path);
+            Assert.That(KnownScriptIdentities.Resolve(guid, KnownScriptIdentities.LooseScriptFileId), Is.EqualTo(expected));
+        }
+#endif
+
         [Test]
         public void ReactiveMoveAndNativeFaceTrackingAreRecognised()
         {

@@ -2485,8 +2485,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
         }
 
         /// <summary>
-        /// Report properties written by more than one control. VRChat uses FX layer order.
-        /// On Basis the last control used takes precedence.
+        /// Report properties written by more than one control.
         /// </summary>
         private static void ReportOverlaps(AvatarConversionPlan plan)
         {
@@ -2545,9 +2544,15 @@ namespace yuna0x0.Basis.Convert.Pipeline
                     continue;
                 }
 
+#if WATARI_LAYERED_COMMS
+                const string priority = "Comms prioritizes layers with transparent choices, then component order.";
+#elif WATARI_HAS_COMMS
+                const string priority = "The last control used takes precedence.";
+#else
+                const string priority = "Priority depends on the Comms version.";
+#endif
                 plan.ToggleDiagnostics.Add(DiagnosticSeverity.Warning, "vixxy.overlap",
-                    $"'{string.Join("', '", entry.Value)}' all set {entry.Key}. On Basis the "
-                    + "control used last wins; in VRChat the later FX layer did.");
+                    $"'{string.Join("', '", entry.Value)}' all set {entry.Key}. {priority}");
             }
         }
 
@@ -2896,9 +2901,9 @@ namespace yuna0x0.Basis.Convert.Pipeline
             {
                 if (!plan.CanWriteVixxy)
                 {
-#if WATARI_LAYERED_COMMS
+#if WATARI_COMMS_INSTALLED
                     plan.ToggleDiagnostics.Add(DiagnosticSeverity.Warning, "vixxy.unsupportedVersion",
-                        "This Comms version uses a different control format. Vixxy controls and switched motions were skipped.");
+                        "Unsupported HVR Basis Comms version. Skipped Vixxy controls and switched motions.");
 #else
                     plan.ToggleDiagnostics.Add(DiagnosticSeverity.Dropped, "vixxy.packageMissing",
                         $"Install HVR Basis Comms to write {plan.VixxyControls.Count} controls and their switched motions.");
@@ -2959,6 +2964,13 @@ namespace yuna0x0.Basis.Convert.Pipeline
                         + $"all of them: {string.Join(", ", shared)}.");
                 }
 
+#if WATARI_LAYERED_COMMS
+                if (plan.HierarchyRoot != null && plan.HierarchyRoot.TryGetComponent<HVR.Basis.Comms.HVRComponentCondition>(out _))
+                {
+                    plan.ToggleDiagnostics.Add(DiagnosticSeverity.Warning, "vixxy.componentCondition",
+                        "HVR Component Condition on the avatar root can override every converted control.");
+                }
+#endif
                 WarnIfCommsMissing(plan);
             }
         }
@@ -3023,14 +3035,14 @@ namespace yuna0x0.Basis.Convert.Pipeline
         /// </summary>
         private static void WarnIfCommsMissing(AvatarConversionPlan plan)
         {
-            if (plan.SourceRoot == null || plan.ToggleDiagnostics.HasCode("vixxy.commsMissing"))
+            if (plan.HierarchyRoot == null || plan.ToggleDiagnostics.HasCode("vixxy.commsMissing"))
             {
                 return;
             }
 
             // Matched by name: HVRAvatarComms derives from a Basis Framework type this assembly
             // does not reference, and only its presence matters here.
-            foreach (Component component in plan.SourceRoot.GetComponentsInChildren<Component>(true))
+            foreach (Component component in plan.HierarchyRoot.GetComponentsInChildren<Component>(true))
             {
                 if (component != null && component.GetType().Name == "HVRAvatarComms")
                 {
@@ -3190,14 +3202,11 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 }
             }
 
-            // Vixxy sets material properties through a MaterialPropertyBlock, which the renderer
-            // applies to all of its materials at once.
             if (renderer.sharedMaterials.Length > 1)
             {
                 plan.ToggleDiagnostics.Add(DiagnosticSeverity.Approximated, "vixxy.materialBlock",
-                    $"'{control.MenuName}' sets material properties on {subject.Path}, which has "
-                    + $"{renderer.sharedMaterials.Length} materials. Vixxy applies them through a "
-                    + "MaterialPropertyBlock, so every material on that renderer is affected.");
+                    $"'{control.MenuName}' changes shader properties on {subject.Path}. "
+                    + "Each property affects all material slots that use it.");
             }
         }
 

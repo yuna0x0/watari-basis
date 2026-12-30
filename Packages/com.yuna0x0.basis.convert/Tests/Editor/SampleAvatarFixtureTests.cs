@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Basis.Scripts.BasisSdk.Constraints;
 using GatorDragonGames.JigglePhysics;
 using NUnit.Framework;
 using UnityEditor;
@@ -54,7 +55,7 @@ namespace yuna0x0.Basis.Convert.Tests
             AvatarConversionPlan plan = Plan();
             Assert.That(plan.VixxyControls, Is.Not.Empty);
             Assert.That(plan.SelectedVixxyControlCount, Is.Zero);
-#if WATARI_LAYERED_COMMS
+#if WATARI_COMMS_INSTALLED
             Assert.That(plan.AllDiagnostics().HasCode("vixxy.unsupportedVersion"), Is.True);
 #else
             Assert.That(plan.AllDiagnostics().HasCode("vixxy.packageMissing"), Is.True);
@@ -116,6 +117,8 @@ namespace yuna0x0.Basis.Convert.Tests
             Assert.That(plan.Constraints.Count, Is.EqualTo(1));
             Assert.That(plan.Constraints[0].Plan.Kind,
                 Is.EqualTo(BasisConstraintKind.Rotation));
+            Assert.That(plan.Constraints[0].Plan.Sources, Has.Count.EqualTo(1));
+            Assert.That(plan.Constraints[0].Plan.Sources[0].TransformFileId, Is.EqualTo(200001L));
         }
 
         [Test]
@@ -374,6 +377,7 @@ namespace yuna0x0.Basis.Convert.Tests
             // The activation list is internal to Vixxy's assembly, so it is read the same way
             // it is written.
             BasisAuthoredMotion switched = null;
+            HVR.Vixxy.HVRVixxyControl owner = null;
             foreach (HVR.Vixxy.HVRVixxyControl candidate in
                      _instance.GetComponents<HVR.Vixxy.HVRVixxyControl>())
             {
@@ -388,6 +392,7 @@ namespace yuna0x0.Basis.Convert.Tests
                     if (held is BasisAuthoredMotion motion)
                     {
                         switched = motion;
+                        owner = candidate;
                     }
                 }
 
@@ -399,6 +404,10 @@ namespace yuna0x0.Basis.Convert.Tests
 
             // The control starts off, so the motion it switches starts disabled rather than
             // playing on an avatar nobody has touched yet.
+            Assert.That(switched.enabled, Is.False);
+            MenuPropertyTests.Actuate(owner, 1f);
+            Assert.That(switched.enabled, Is.True);
+            MenuPropertyTests.Actuate(owner, 0f);
             Assert.That(switched.enabled, Is.False);
         }
 #endif
@@ -571,6 +580,11 @@ namespace yuna0x0.Basis.Convert.Tests
             Assert.That(result.RigsWritten, Is.EqualTo(1));
             Assert.That(result.ConstraintsWritten, Is.EqualTo(1));
             Assert.That(result.DescriptorWritten, Is.True);
+
+            var constraint = _instance.transform.Find("Tail").GetComponent<BasisRotationConstraint>();
+            Assert.That(constraint.Sources, Has.Count.EqualTo(1));
+            Assert.That(constraint.GetSource(0).sourceTransform, Is.EqualTo(_instance.transform.Find("Body")));
+            Assert.That(constraint.GetSource(0).weight, Is.EqualTo(1f));
 
             JiggleRig[] rigs = _instance.GetComponentsInChildren<JiggleRig>(true);
             Assert.That(rigs.Length, Is.EqualTo(1));

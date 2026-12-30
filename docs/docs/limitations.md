@@ -42,8 +42,8 @@ sidebar_position: 7
 - **Idle Expressions add to smile, joy, surprise and sad shapes**, which a converted VRM
   expression selector may also set. The setting is on by default.
 - **Global PhysBone colliders stay local.** Basis makes hands, arms and feet global on its own.
-- **Material properties are applied through a property block**, which covers every material on a
-  renderer. A renderer with more than one material is reported.
+- **Shader properties affect every matching material slot** on the renderer. Comms 1.x uses
+  renderer-specific material instances. Comms 0.x uses a material property block.
 - **Modular Avatar merged animators** require one user parameter per toggle layer.
   [Object Toggle and Shape Changer Set](what-converts/modular-avatar.md#rebuilt) can use a
   Menu Item directly.
@@ -129,4 +129,5 @@ Basis adds Automatic Face Tracking itself to an avatar with matching face blends
 eye bones, unless the wearer turns off **Auto-Detect Face Tracking** and **Auto-Detect Eye
 Tracking**.
 
-Basis reads float arguments only; bool and int messages are dropped.
+Vixxy accepts a float as the first OSC argument. Boolean and integer values do not drive
+controls. Comms 1.0.3 lists external control addresses in OSCQuery while the avatar receives OSC.

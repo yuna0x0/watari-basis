@@ -9,6 +9,7 @@
         "UnityEditor.TestRunner",
         "nadena.dev.ndmf",
         "nadena.dev.modular-avatar.core",
+        "Basis.LayeredControl",
         "HVR.Basis.Comms"
     ],
     "includePlatforms": [
@@ -42,12 +43,17 @@
         },
         {
             "name": "dev.hai-vr.basis.comms",
-            "expression": "[0.0.1,1.0.0)",
+            "expression": "[0.0.1,2.0.0)",
             "define": "WATARI_HAS_COMMS"
         },
         {
             "name": "dev.hai-vr.basis.comms",
-            "expression": "1.0.0",
+            "expression": "",
+            "define": "WATARI_COMMS_INSTALLED"
+        },
+        {
+            "name": "dev.hai-vr.basis.comms",
+            "expression": "[1.0.0,2.0.0)",
             "define": "WATARI_LAYERED_COMMS"
         }
     ],

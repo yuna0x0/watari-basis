@@ -6,6 +6,24 @@ Notable changes to this package. The format follows
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-30
+
+### Compatibility
+
+- Checked [Basis c0d7d83d1](https://github.com/BasisVR/Basis/commit/c0d7d83d1d14802700a4baab4c68f13ce29023e6) with Unity 6000.7.1f1, HVR Basis Comms 1.0.3 and Freehand Menu 1.0.3.
+- Checked Modular Avatar 1.20.2 and VRCFury 1.1565.0.
+- Basis Package Manager checks the minimum Basis date for first-person renderer support.
+
+### Added
+
+- Vixxy controls and switched motions support Comms 1.x.
+- Toggle and selector choices leave unset properties to other Comms 1.x layers.
+- The report flags HVR Component Conditions on the avatar root (`vixxy.componentCondition`).
+
+### Fixed
+
+- The scan detects HVR Avatar Comms added to a scene instance.
+
 ## [0.14.0] - 2026-12-24
 
 ### Compatibility
@@ -513,7 +531,8 @@ First release.
 - Two physics settings are fits rather than conversions, exposed as adjustable weights.
 - Component data is read from prefab files, so the avatar must still be linked to its prefab.
 
-[Unreleased]: https://github.com/yuna0x0/watari-basis/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/yuna0x0/watari-basis/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/yuna0x0/watari-basis/releases/tag/v0.15.0
 [0.14.0]: https://github.com/yuna0x0/watari-basis/releases/tag/v0.14.0
 [0.13.2]: https://github.com/yuna0x0/watari-basis/releases/tag/v0.13.2
 [0.13.1]: https://github.com/yuna0x0/watari-basis/releases/tag/v0.13.1
