@@ -7,51 +7,19 @@ materials from Built-in Render Pipeline shaders to their URP counterparts.
 
 ## OSC
 
-### What Basis has
+Checked [HVR Basis Comms 1.0.3](https://github.com/BasisVR/HVRBasisComms/tree/v1.0.3)
+on 2026-12-30. Comms installs separately from Basis.
 
-Basis has an OSC server. It is owned by the HVR comms package, not by the framework:
-
-- `OSCAcquisitionServer` listens on UDP 9000, sends to 9001, and runs an OSCQuery
-  responder. It sends `/avatar/change` with an `avtr_` id on avatar load, which is what
-  VRCFaceTracking waits for. `BasisSettingsDefaults.EnableOSC` is the master switch, default on.
-- `BasisOscService.ResolveAddressId` strips `/avatar/parameters/` from an incoming address and
-  turns the rest into an `HVRAddress` id. So `/avatar/parameters/Foo` is the address `Foo`.
-- `OSCAcquisition` submits every received value into the scene `AcquisitionService`'s
-  variable store. A wearer's `HVRVixxyControl` reads that same store (its `_variableStore` is
-  the scene store when the avatar is worn), and `HVRVariableNetworking` registers on it, so a
-  value that arrives over OSC drives a Vixxy control and replicates.
-- Only float arguments are accepted. `TryResolveAddressValue` returns false unless
-  `arguments[0] is float`; the parser does produce `bool` and `int` for `T`, `F` and `i`, and
-  those messages are dropped. VRChat OSC apps send bool parameters as `T`/`F`.
-- `OSCAcquisition` is only created by `AutomaticFaceTracking` (`CreateOSCAcquisitionIfNotExists`)
-  or placed by hand. Nothing in the SDK adds either to an avatar. An avatar without one of them
-  receives no OSC.
-- Haï's docs describe OSC for face tracking only. The Vixxy address path is in code, not in docs.
-
-### Where Watari stands
-
-Watari writes Vixxy controls without an address. `HVRAddressSelector.path` is left empty, so
-`CalculateAddress` generates `<path>@<sha1>+<index>` from the control's object path. The VRChat
-parameter name is in the plan (`VixxyControlPlan.Parameter`) and is not written anywhere.
-
-Consequence: a VRChat OSC app that sends `/avatar/parameters/<name>` cannot reach a converted
-control today, even with face tracking on the avatar, because the address does not match.
-
-### What implementing OSC would mean
-
-There is no OSC to implement in Watari. Basis owns the transport. The conversion-side work is
-one field: write the source parameter name into `address.path` on each control. Then:
-
-- VRCFaceTracking already works through Basis's face tracking and is unrelated to Watari.
-- Float parameters (radial puppets, sliders) driven by an external app work unchanged.
-- Bool and int parameters do not, because Basis drops those argument types. That is a Basis
-  limit, and worth reporting upstream before anyone relies on it.
-- The avatar still needs `AutomaticFaceTracking` or `OSCAcquisition` on it, which is Basis
-  setup, not conversion.
-
-This is the "stable Vixxy address" item from the 2026-09-14 backlog under another name. Two
-checks before writing it: address collisions when two menu entries share one parameter (14
-controllers in the reference content), and what `HVRAddress.IsSystemAddressName` reserves.
+- `OSCAcquisitionServer` listens on UDP 9000. `OscPathInfo.Normalize` strips
+  `/avatar/parameters/`. `VixxyWriter` sets `address.path` to the source parameter unless
+  it is empty or starts with `@System/`.
+- `BasisOscService.DispatchAddressValues` calls `TryGetFirstFloat`. The decoder handles
+  booleans, but only a float in the first argument reaches the avatar address handlers.
+- The wearer's `OSCAcquisition` subscribes on avatar ready and submits to the acquisition
+  service. `AutomaticFaceTracking` can add it.
+- While acquisition is active, `HVRVixxyOrchestrator.FindOscAddresses` exposes external
+  inputs through OSCQuery. It excludes system, measurement and computed addresses.
+  The menu title supplies the description.
 
 ## Render pipelines
 

@@ -130,6 +130,17 @@ When a release moves the SDK to a Unity version that writes typed hex blobs (600
 save a descriptor with eyelid blendshapes in that editor and add its `eyelidsBlendshapes` value
 to the hex blob test.
 
+### 3.11.0-beta.3 preview, 2026-12-30
+
+Compared the base and avatar DLLs with 3.10.7. The script assembly GUIDs and the
+avatar component list match. The new serialized field in the classes above is
+`VRCPhysBoneColliderBase.globalIgnoredPhysBones`, a list of PhysBone references.
+`VRCPhysBoneBase` checks it when global collision is enabled.
+
+Watari still targets 3.10.7. Global collision produces `collider.global.dropped`.
+Before raising the stable SDK version, recheck the exclusion list against explicit
+collider references and test Unity 6 serialization with a saved prefab.
+
 ## Other formats worth knowing
 
 - `VRCAvatarDescriptor.VisemeBlendShapes` is a `string[15]` in the same order Basis uses for
